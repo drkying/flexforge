@@ -10,6 +10,20 @@ export const metadata = { title: "管理后台 · FlexForge 肌塑", robots: { i
 
 const PAGE_SIZE = 50;
 
+const STATUS_LABEL: Record<string, string> = {
+  QUEUED: "排队中",
+  PROCESSING: "生成中",
+  SUCCEEDED: "已完成",
+  FAILED: "失败",
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  QUEUED: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300",
+  PROCESSING: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+  SUCCEEDED: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+  FAILED: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+};
+
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string }> }) {
   if (!config.adminPassword) {
     return <p className="text-stone-500">后台未启用：请设置环境变量 ADMIN_PASSWORD。</p>;
@@ -48,7 +62,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <Stat label="用户" value={users} />
         {(["QUEUED", "PROCESSING", "SUCCEEDED", "FAILED"] as const).map((s) => (
           <Link key={s} href={status === s ? "/admin" : `/admin?status=${s}`}>
-            <Stat label={s} value={counts[s] ?? 0} active={status === s} />
+            <Stat label={STATUS_LABEL[s]} value={counts[s] ?? 0} active={status === s} />
           </Link>
         ))}
       </div>
@@ -86,7 +100,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </td>
                 <td className="p-3 text-xs">{j.provider}</td>
                 <td className="p-3 text-xs">
-                  {j.status}
+                  <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 font-medium ${STATUS_BADGE[j.status] ?? ""}`}>
+                    {STATUS_LABEL[j.status] ?? j.status}
+                  </span>
                   {j.error && <div className="max-w-xs text-red-600">{j.error}</div>}
                 </td>
                 <td className="p-3 text-xs">{j.durationMs ? `${(j.durationMs / 1000).toFixed(1)}s` : "-"}</td>

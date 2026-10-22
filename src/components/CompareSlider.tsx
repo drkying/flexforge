@@ -43,10 +43,10 @@ export function CompareSlider({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={before} alt="原图" className="block h-auto w-full" draggable={false} />
       </div>
-      <span className="pointer-events-none absolute left-3 top-3 rounded-md bg-black/55 px-2 py-0.5 text-xs text-white">
+      <span className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-0.5 text-xs text-white">
         原图
       </span>
-      <span className="pointer-events-none absolute right-3 top-3 rounded-md bg-brand-600/90 px-2 py-0.5 text-xs text-white">
+      <span className="pointer-events-none absolute bottom-3 right-3 rounded-md bg-brand-600/90 px-2 py-0.5 text-xs text-white">
         重塑后
       </span>
       <div className="pointer-events-none absolute inset-y-0" style={{ left: `${pos}%` }}>

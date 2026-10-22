@@ -8,7 +8,7 @@
 
 - 📤 **上传照片**：支持 JPG / PNG / WebP，前后端双重校验格式与大小（默认 10MB），服务端自动按 EXIF 转正、限制最长边 2048px、去除元数据
 - 🎛️ **生成选项**：4 档肌肉强度（轻度紧致 / 健身有型 / 强壮厚实 / 健美冠军）× 4 种体型风格（自然健身 / 运动员 / 精瘦线条 / 健美比赛），可选择是否保留原有服装
-- 🤖 **可插拔 AI 服务**：`mock`（默认，无需 Key）/ `openai`（gpt-image-1 图像编辑）/ `replicate`（默认 FLUX Kontext），提示词严格约束“只改身材、保留脸和背景”
+- 🤖 **可插拔 AI 服务**：`mock`（默认，无需 Key）/ `openai`（gpt-image-1 图像编辑）/ `replicate`（默认 FLUX Kontext）/ `xai`（Grok Imagine 图像编辑，可接自定义网关），提示词严格约束“只改身材、保留脸和背景”
 - ↔️ **前后对比滑块**：支持鼠标、触屏拖动和键盘操作
 - ⬇️ **下载**：结果图和原图都可下载
 - 🗂️ **我的作品**：查看、下载、删除历史生成记录
@@ -27,7 +27,7 @@
 | 数据库 | PostgreSQL + Prisma ORM |
 | 图片处理 | sharp |
 | 文件存储 | 本地目录（默认）或 S3 兼容对象存储（MinIO / Cloudflare R2 / 阿里云 OSS 等） |
-| AI | OpenAI Images Edit / Replicate / Mock |
+| AI | OpenAI Images Edit / Replicate / xAI Grok Imagine / Mock |
 
 ## 目录结构
 
@@ -44,7 +44,7 @@ src/app/                页面与 API 路由
   api/health/           健康检查
 src/components/         前端组件（Studio、CompareSlider、HistoryGrid…）
 src/lib/
-  providers/            AI 服务抽象：mock / openai / replicate
+  providers/            AI 服务抽象：mock / openai / replicate / xai
   prompt.ts             提示词构建
   jobs.ts               任务执行、图片规范化
   storage.ts            文件存储（local / s3）
@@ -64,7 +64,7 @@ docker/entrypoint.sh    容器启动脚本（先迁移再启动）
 | `COOKIE_SECURE` | 通过 HTTPS 访问时设为 `true` | `false` |
 | `MAX_UPLOAD_MB` | 上传大小上限（MB） | `10` |
 | `DAILY_LIMIT` | 每用户 24 小时生成次数上限 | `20` |
-| `AI_PROVIDER` | `mock` / `openai` / `replicate` | `mock` |
+| `AI_PROVIDER` | `mock` / `openai` / `replicate` / `xai` | `mock` |
 | `AI_TIMEOUT_MS` | 单次 AI 请求超时（毫秒） | `240000` |
 | `MOCK_DELAY_MS` | mock 模式模拟耗时 | `1500` |
 | `OPENAI_API_KEY` | OpenAI Key（`AI_PROVIDER=openai` 时必填） | — |
@@ -75,6 +75,10 @@ docker/entrypoint.sh    容器启动脚本（先迁移再启动）
 | `REPLICATE_API_TOKEN` | Replicate Token（`AI_PROVIDER=replicate` 时必填） | — |
 | `REPLICATE_MODEL` | Replicate 模型（`owner/name`） | `black-forest-labs/flux-kontext-pro` |
 | `REPLICATE_IMAGE_FIELD` | 模型接收输入图片的字段名 | `input_image` |
+| `XAI_API_KEY` | xAI 或兼容网关的 Key（`AI_PROVIDER=xai` 时必填） | — |
+| `XAI_BASE_URL` | xAI 接口地址，可换成兼容网关（需包含 `/v1`） | `https://api.x.ai/v1` |
+| `XAI_IMAGE_MODEL` | Grok Imagine 图像模型 | `grok-imagine-image` |
+| `XAI_RESPONSE_FORMAT` | `b64_json` / `url`，网关不支持时留空 | `b64_json` |
 | `STORAGE_DRIVER` | `local` / `s3` | `local` |
 | `STORAGE_DIR` | 本地存储目录（Docker 中为 `/data/uploads`） | `./data/uploads` |
 | `S3_BUCKET` `S3_REGION` `S3_ENDPOINT` `S3_ACCESS_KEY_ID` `S3_SECRET_ACCESS_KEY` `S3_FORCE_PATH_STYLE` | S3 兼容存储配置（MinIO 需 `S3_FORCE_PATH_STYLE=true`） | — |
@@ -96,6 +100,25 @@ OPENAI_API_KEY=sk-...
 AI_PROVIDER=replicate
 REPLICATE_API_TOKEN=r8_...
 ```
+
+**xAI Grok Imagine（官方接口）：**
+
+```env
+AI_PROVIDER=xai
+XAI_API_KEY=xai-...
+# XAI_IMAGE_MODEL=grok-imagine-image-2.0
+```
+
+**Grok Imagine 走自定义网关：** 只要网关实现了 xAI 的 `POST /v1/images/edits`（JSON 请求体，`image: { url: "data:image/png;base64,...", type: "image_url" }`，返回 `data[0].b64_json` 或 `data[0].url`），把地址指过去即可：
+
+```env
+AI_PROVIDER=xai
+XAI_BASE_URL=https://your-gateway.example.com/v1
+XAI_API_KEY=sk-...
+XAI_IMAGE_MODEL=grok-imagine-image
+```
+
+可先用 `curl -H "Authorization: Bearer $XAI_API_KEY" $XAI_BASE_URL/models` 查看网关提供的模型名。若网关只兼容 OpenAI 的 multipart 图像编辑接口，请改用 `AI_PROVIDER=openai` 并设置 `OPENAI_BASE_URL` / `OPENAI_IMAGE_MODEL`（同时把 `OPENAI_INPUT_FIDELITY`、`OPENAI_IMAGE_QUALITY` 留空）。
 
 不配置时默认是 `mock` 模式：只做简单调色并加“MOCK PREVIEW”角标，用于演示和测试完整流程。
 

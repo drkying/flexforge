@@ -151,9 +151,14 @@ export function Studio({ maxUploadMb, provider }: { maxUploadMb: number; provide
 
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300">{error}</p>}
 
-        <button className="btn-primary w-full" onClick={generate} disabled={busy || !file}>
+        <button className="btn-primary w-full" onClick={generate} disabled={busy || !file || !consent}>
           {busy ? <Spinner /> : "💪"} {busy ? "正在重塑…" : "开始生成"}
         </button>
+        {!busy && (!file || !consent) && (
+          <p className="-mt-3 text-center text-xs text-stone-500" aria-live="polite">
+            {!file && !consent ? "请先上传照片并勾选授权声明" : !file ? "请先上传一张照片" : "请勾选上方的照片授权声明"}
+          </p>
+        )}
         {provider === "mock" && (
           <p className="text-xs text-stone-500">
             当前为演示模式（mock），只会做简单调色并加角标。配置 AI_PROVIDER 与对应 API Key 后即可真实生成。

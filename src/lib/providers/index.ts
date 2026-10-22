@@ -2,6 +2,7 @@ import { config } from "../config";
 import { MockProvider } from "./mock";
 import { OpenAIProvider } from "./openai";
 import { ReplicateProvider } from "./replicate";
+import { XAIProvider } from "./xai";
 import type { ImageEditProvider } from "./types";
 
 export type { ImageEditProvider } from "./types";
@@ -13,6 +14,9 @@ export function getProvider(name = config.aiProvider): ImageEditProvider {
       return new OpenAIProvider();
     case "replicate":
       return new ReplicateProvider();
+    case "xai":
+    case "grok":
+      return new XAIProvider();
     case "mock":
       return new MockProvider();
     default:
