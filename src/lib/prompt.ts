@@ -16,8 +16,9 @@ const STYLE_TEXT: Record<Style, string> = {
 
 /**
  * 生成图像编辑提示词。
- * 实测 Grok Imagine 等指令式编辑模型对“简短、正向”的描述更听话：
- * 长串否定约束（如“不要变成泳装”）反而容易诱发换装，因此这里只用正向描述锁定不变的部分。
+ * 经验：
+ * - 指令式编辑模型对“简短、正向”的服装描述更听话，长串“不要换成泳装”之类的否定反而诱发换装；
+ * - 但构图必须明确锁死（同一裁切、同一机位、不许拉远、肢体与手位置不变），否则自拍类照片会被重新构图。
  */
 export function buildPrompt(opts: {
   intensity: Intensity;
@@ -31,12 +32,13 @@ export function buildPrompt(opts: {
     ? `${INTENSITY_TEXT[opts.intensity]}, specifically ${fragment}`
     : `${INTENSITY_TEXT[opts.intensity]}, in ${STYLE_TEXT[opts.style]}`;
   return [
-    "Same photo, same person, same outfit, same background.",
-    `The only change: the person now has ${look}.`,
+    "This is an in-place photo edit. Return the same photograph with the exact same framing, crop, camera position, camera distance, lens and angle; do not zoom out, do not re-compose and do not reveal any area outside the original frame.",
+    `The only change: the person's body now has ${look}.`,
+    "Every limb, hand and finger stays exactly where it is in the original, in the same pose and gesture; the body only gets more muscular in place.",
     opts.keepClothing
-      ? "They are still fully dressed in exactly the same outfit as in the photo: the same top, the same shorts, skirt or trousers with the same original length and loose fit, the same footwear and accessories. The clothes simply fit a little tighter over the new muscles."
-      : "They stay dressed in the same kind of outfit with the same colors and coverage; the clothes may be re-fitted to the new physique.",
-    "Keep the identical face, facial features, expression, skin tone, hairstyle and identity, and the same pose, camera angle, framing, lighting and background.",
-    "Photorealistic, realistic and proportional anatomy, no text or watermarks.",
+      ? "They are still fully dressed in exactly the same outfit as in the photo: the same top with the same printed graphics, logos and text, the same shorts, skirt or trousers with the same original length, the same footwear and accessories. The clothes simply fit a little tighter over the new muscles."
+      : "They stay dressed in the same kind of outfit with the same colors, prints and coverage; the clothes may be re-fitted to the new physique.",
+    "Keep the identical face, facial features, expression, skin tone, hairstyle and identity, and keep the background, objects, lighting and colors pixel-for-pixel the same.",
+    "Photorealistic, realistic and proportional anatomy, no added text or watermarks.",
   ].join(" ");
 }

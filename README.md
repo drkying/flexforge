@@ -8,7 +8,7 @@
 
 - 📤 **上传照片**：支持 JPG / PNG / WebP，前后端双重校验格式与大小（默认 10MB），服务端自动按 EXIF 转正、限制最长边 2048px、去除元数据
 - 🎛️ **生成选项**：4 档肌肉强度（轻度紧致 / 健身有型 / 强壮厚实 / 健美冠军）× 4 种体型风格（自然健身 / 运动员 / 精瘦线条 / 健美比赛），可选择是否保留原有服装
-- 🤖 **可插拔 AI 服务**：`mock`（默认，无需 Key）/ `openai`（gpt-image-1 图像编辑）/ `replicate`（默认 FLUX Kontext）/ `xai`（Grok Imagine 图像编辑，可接自定义网关），提示词严格约束“只改身材、保留脸和背景”
+- 🤖 **可插拔 AI 服务**：`mock`（默认，无需 Key）/ `openai`（推荐 gpt-image-2 图像编辑）/ `replicate`（默认 FLUX Kontext）/ `xai`（Grok Imagine 图像编辑，可接自定义网关），提示词严格约束“只改身材、保留脸和背景”
 - 💡 **灵感广场** `/inspiration`：按分类（自然健身 / 精瘦线条 / 运动员 / 力量型 / 健美舞台 / 局部塑形）浏览 19 个原创体型风格，每个风格带简介、前后对比示意图和“一键套用”按钮，跳转到首页时自动选中该风格及推荐强度；风格的英文提示词片段会与 `src/lib/prompt.ts` 的基础约束（保留脸、背景）拼接
 - 🖼️ **效果展示** `/showcase`：精选前后对比，可按风格筛选，每条都能一键套用
 - ↔️ **前后对比滑块**：支持鼠标、触屏拖动和键盘操作
@@ -76,9 +76,11 @@ docker/entrypoint.sh    容器启动脚本（先迁移再启动）
 | `MOCK_DELAY_MS` | mock 模式模拟耗时 | `1500` |
 | `OPENAI_API_KEY` | OpenAI Key（`AI_PROVIDER=openai` 时必填） | — |
 | `OPENAI_BASE_URL` | OpenAI 或兼容网关地址 | `https://api.openai.com/v1` |
-| `OPENAI_IMAGE_MODEL` | 图像编辑模型 | `gpt-image-1` |
-| `OPENAI_IMAGE_QUALITY` | `low` / `medium` / `high` | `high` |
-| `OPENAI_INPUT_FIDELITY` | `high` 可更好保留脸部细节；模型不支持时留空 | `high` |
+| `OPENAI_IMAGE_MODEL` | 图像编辑模型（推荐 `gpt-image-2`） | `gpt-image-2` |
+| `OPENAI_IMAGE_QUALITY` | `low` / `medium` / `high`，留空不发送 | 空 |
+| `OPENAI_INPUT_FIDELITY` | `high` 可更好保留脸部细节（gpt-image-1 支持）；留空不发送 | 空 |
+| `OPENAI_IMAGE_SIZE` | 输出尺寸，`auto` 按输入比例 | `auto` |
+| `OPENAI_INPUT_MAX_EDGE` | 发送前将输入图压缩为 JPEG 的最长边（像素） | `1536` |
 | `REPLICATE_API_TOKEN` | Replicate Token（`AI_PROVIDER=replicate` 时必填） | — |
 | `REPLICATE_MODEL` | Replicate 模型（`owner/name`） | `black-forest-labs/flux-kontext-pro` |
 | `REPLICATE_IMAGE_FIELD` | 模型接收输入图片的字段名 | `input_image` |
@@ -95,6 +97,32 @@ docker/entrypoint.sh    容器启动脚本（先迁移再启动）
 > ⚠️ `.env` 已被 `.gitignore` 忽略，请勿把真实密钥提交到仓库。
 
 ### 启用真实 AI 生成
+
+**推荐配置：`openai` + `gpt-image-2`**（官方接口或兼容网关均可）：
+
+```env
+AI_PROVIDER=openai
+OPENAI_BASE_URL=https://your-gateway.example.com/v1   # 用 OpenAI 官方时保持默认
+OPENAI_API_KEY=sk-...
+OPENAI_IMAGE_MODEL=gpt-image-2
+```
+
+#### 模型对比（2026-10 实测）
+
+用同一张室内自拍（广角、手比 V、印花 T 恤、长裤）和同一套提示词，在“健身有型 / 健美冠军”两档下对比：
+
+| 模型（provider） | 构图保持 | 人脸 | 背景 | 服装（袖子/印花/长裤） | 手部 | 增肌效果 | 耗时 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **gpt-image-2**（openai） | ★★★★★ | ★★★★★ | ★★★★★ | ★★★★★ | ★★★★★ | ★★★★ 自然 | 24–53s |
+| gpt-image-2.5（openai） | ★★★★★ | ★★★★★ | ★★★★☆ | ★★★★★ | ★★★★★ | ★★★☆ 偏保守 | 33–56s |
+| gpt-image-1.5（openai） | ★★★★☆ | ★★★★☆ | ★★★★ | ★★★★ | ★★★★ | ★★★ | 28s |
+| gemini-3.1-flash-image（chat 接口，未接入） | ★★★★★ | ★★★★ | ★★★★★ | ★★ 常把袖子改短 | ★★★★ | ★★★★★ | 14–16s |
+| gemini-3-pro-image（chat 接口，未接入） | ★★★★★ | ★★★★ | ★★★★★ | ★★ 袖子改短 | ★★★★ | ★★★★ | 18s |
+| grok-imagine-image（xai） | ★ 自拍常被重新构图 | ★★★★ | ★★ | ★★★ | ★★ 曾多出一只手 | ★★★★ | 15–17s |
+| grok-imagine-image-quality / -2.0（xai） | ★★★★ | ★★★★ | ★★★★ | ★ 最强档直接脱掉上衣 | ★★★★ | ★★ 中档几乎无变化 | 14–39s |
+
+结论：`gpt-image-2` 在“只改身材、其他原样保留”上最稳，作为默认推荐；速度更快但要求较低时可选 `xai`。
+
 
 **OpenAI：**
 
