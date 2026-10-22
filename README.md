@@ -35,8 +35,9 @@
 
 ```
 prisma/                 数据库模型、迁移与种子数据（seed-data.mjs / seed.mjs）
-public/seed/            灵感广场与效果展示的示意图（原创插画，webp）
-scripts/gen-seed-art.mjs 重新生成示意图
+public/seed/            灵感广场与效果展示的示例图（AI 生成的虚构人物，webp）
+scripts/seed-ai/         用 Grok Imagine 重新生成示例图
+scripts/gen-seed-art.mjs 兜底示意插画
 src/app/                页面与 API 路由
   page.tsx              首页（上传 + 生成 + 对比）
   inspiration/          灵感广场
@@ -85,6 +86,7 @@ docker/entrypoint.sh    容器启动脚本（先迁移再启动）
 | `XAI_BASE_URL` | xAI 接口地址，可换成兼容网关（需包含 `/v1`） | `https://api.x.ai/v1` |
 | `XAI_IMAGE_MODEL` | Grok Imagine 图像模型 | `grok-imagine-image` |
 | `XAI_RESPONSE_FORMAT` | `b64_json` / `url`，网关不支持时留空 | `b64_json` |
+| `XAI_INPUT_MAX_EDGE` | 发送前将输入图压缩为 JPEG 的最长边（像素） | `1280` |
 | `STORAGE_DRIVER` | `local` / `s3` | `local` |
 | `STORAGE_DIR` | 本地存储目录（Docker 中为 `/data/uploads`） | `./data/uploads` |
 | `S3_BUCKET` `S3_REGION` `S3_ENDPOINT` `S3_ACCESS_KEY_ID` `S3_SECRET_ACCESS_KEY` `S3_FORCE_PATH_STYLE` | S3 兼容存储配置（MinIO 需 `S3_FORCE_PATH_STYLE=true`） | — |
@@ -124,7 +126,9 @@ XAI_API_KEY=sk-...
 XAI_IMAGE_MODEL=grok-imagine-image
 ```
 
-可先用 `curl -H "Authorization: Bearer $XAI_API_KEY" $XAI_BASE_URL/models` 查看网关提供的模型名。若网关只兼容 OpenAI 的 multipart 图像编辑接口，请改用 `AI_PROVIDER=openai` 并设置 `OPENAI_BASE_URL` / `OPENAI_IMAGE_MODEL`（同时把 `OPENAI_INPUT_FIDELITY`、`OPENAI_IMAGE_QUALITY` 留空）。
+可先用 `curl -H "Authorization: Bearer $XAI_API_KEY" $XAI_BASE_URL/models` 查看网关提供的模型名。
+
+> 实测提示：单次编辑约 7–12 秒；网关前若有宝塔 WAF / Nginx，默认请求体上限可能拦截大图（返回 HTML 页面），应用会把输入压缩成 ≤1280px 的 JPEG（约 100KB）来规避，如仍被拦截请调小 `XAI_INPUT_MAX_EDGE` 或调大网关的 `client_body_buffer_size`。Grok Imagine 偶尔会因输出审核返回 “Generated image rejected by content moderation”，重试一次通常即可。若网关只兼容 OpenAI 的 multipart 图像编辑接口，请改用 `AI_PROVIDER=openai` 并设置 `OPENAI_BASE_URL` / `OPENAI_IMAGE_MODEL`（同时把 `OPENAI_INPUT_FIDELITY`、`OPENAI_IMAGE_QUALITY` 留空）。
 
 不配置时默认是 `mock` 模式：只做简单调色并加“MOCK PREVIEW”角标，用于演示和测试完整流程。
 
@@ -132,7 +136,8 @@ XAI_IMAGE_MODEL=grok-imagine-image
 
 - 风格存放在 `StylePreset` 表，效果展示存放在 `Showcase` 表，初始内容定义在 `prisma/seed-data.mjs`。
 - `prisma/seed.mjs` 是幂等的：按 `slug` 只创建缺失的风格；效果展示表为空时才写入。Docker 容器每次启动都会在迁移后执行一次，不会覆盖你在后台做过的修改。
-- 示例图是 `scripts/gen-seed-art.mjs` 生成的原创示意插画（抽象人形，非真实人物照片）。想换成真实 AI 生成的示例，可在 `/admin/styles` 里把示例图 URL 改成你自己的图片地址。
+- 示例图由 Grok Imagine 生成（`public/seed/*.webp`，600×800，每张 < 50KB）：先用文生图生成 6 位**虚构的成年人**（非真实人物、非名人），再通过本应用的 `/api/jobs` 按各风格做身材编辑。复现脚本见 `scripts/seed-ai/`（需要先以 `AI_PROVIDER=xai` 启动应用）。
+- 没有 AI Key 时可运行 `npm run seed:art` 生成抽象示意插画作为兜底（默认只补齐缺失文件，`-- --force` 才会覆盖）。也可以在 `/admin/styles` 里把示例图 URL 换成你自己的图片。
 - 生成时如果选了风格，提示词 = 强度描述 + 风格提示词片段 + 保留脸部 / 背景 / 服装等固定约束。
 
 ### 新增其他 AI 服务
@@ -173,7 +178,7 @@ npm run dev
 | `npm run db:migrate` | 修改 `schema.prisma` 后生成新迁移 |
 | `npm run db:studio` | 打开 Prisma Studio 查看数据 |
 | `npm run db:seed` | 写入初始风格与效果展示（幂等，只补缺失项，不覆盖后台修改） |
-| `npm run seed:art` | 重新生成 `public/seed/` 下的示意图 |
+| `npm run seed:art` | 无 AI Key 时补齐 `public/seed/` 下缺失的示意插画 |
 
 ## Docker 部署
 

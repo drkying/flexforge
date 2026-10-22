@@ -58,7 +58,7 @@ export default async function ShowcasePage({ searchParams }: { searchParams: Pro
           ))}
         </div>
       )}
-      <p className="text-xs text-stone-400">展示图为原创示意插画，并非真实人物照片。</p>
+      <p className="text-xs text-stone-400">展示图由 AI（Grok Imagine）生成，图中人物均为虚构的成年人，并非真实人物照片。</p>
     </div>
   );
 }

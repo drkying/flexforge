@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import type { EditInput, ImageEditProvider } from "./types";
 
 type ImagesResponse = {
@@ -5,6 +6,14 @@ type ImagesResponse = {
   error?: { message?: string } | string;
   message?: string;
 };
+
+/** 根据文件头识别图片类型（网关返回的 b64 不一定是 PNG） */
+function sniffMime(buf: Buffer, fallback = "image/png") {
+  if (buf[0] === 0xff && buf[1] === 0xd8) return "image/jpeg";
+  if (buf[0] === 0x89 && buf[1] === 0x50) return "image/png";
+  if (buf.subarray(0, 4).toString() === "RIFF" && buf.subarray(8, 12).toString() === "WEBP") return "image/webp";
+  return fallback;
+}
 
 function errText(json: ImagesResponse, fallback: string) {
   const e = typeof json.error === "string" ? json.error : json.error?.message;
@@ -22,6 +31,8 @@ export class XAIProvider implements ImageEditProvider {
   private baseUrl = (process.env.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/+$/, "");
   private model = process.env.XAI_IMAGE_MODEL || "grok-imagine-image";
   private responseFormat = process.env.XAI_RESPONSE_FORMAT ?? "b64_json";
+  /** 发送给接口前把输入图压缩为 JPEG 并限制最长边，避免请求体过大（部分网关 / WAF 限制在 1~2MB） */
+  private maxEdge = Number(process.env.XAI_INPUT_MAX_EDGE || 1280);
 
   constructor() {
     if (!this.apiKey) throw new Error("AI_PROVIDER=xai 需要设置 XAI_API_KEY");
@@ -29,10 +40,15 @@ export class XAIProvider implements ImageEditProvider {
 
   async edit({ image, prompt }: EditInput) {
     const timeoutMs = Number(process.env.AI_TIMEOUT_MS ?? 240_000);
+    const input = await sharp(image)
+      .resize({ width: this.maxEdge, height: this.maxEdge, fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 90, mozjpeg: true })
+      .toBuffer();
     const body: Record<string, unknown> = {
       model: this.model,
       prompt,
-      image: { url: `data:image/png;base64,${image.toString("base64")}`, type: "image_url" },
+      image: { url: `data:image/jpeg;base64,${input.toString("base64")}`, type: "image_url" },
       n: 1,
     };
     if (this.responseFormat) body.response_format = this.responseFormat;
@@ -63,6 +79,13 @@ export class XAIProvider implements ImageEditProvider {
     } catch {
       /* 非 JSON 响应 */
     }
+    const isJson = text.trimStart().startsWith("{");
+    if (res.ok && !isJson) {
+      const hint = /缓冲区|client_body|WAF|too large|413/i.test(text)
+        ? "请求体过大被网关 / WAF 拦截，可调小 XAI_INPUT_MAX_EDGE 或放宽网关的请求体限制"
+        : "请检查 XAI_BASE_URL 是否正确（需包含 /v1）";
+      throw new Error(`Grok Imagine 网关返回了非 JSON 响应：${hint}`);
+    }
     if (!res.ok) {
       const detail = errText(json, text.slice(0, 200) || "未知错误");
       if (res.status === 401 || res.status === 403) throw new Error(`Grok Imagine 鉴权失败 (${res.status})：请检查 XAI_API_KEY。${detail}`);
@@ -73,13 +96,14 @@ export class XAIProvider implements ImageEditProvider {
 
     const item = json.data?.[0];
     if (item?.b64_json) {
-      const b64 = item.b64_json.replace(/^data:[^;]+;base64,/, "");
-      return { image: Buffer.from(b64, "base64"), mime: item.mime_type || "image/png" };
+      const buf = Buffer.from(item.b64_json.replace(/^data:[^;]+;base64,/, ""), "base64");
+      return { image: buf, mime: sniffMime(buf, item.mime_type || "image/png") };
     }
     if (item?.url) {
       if (item.url.startsWith("data:")) {
         const [meta, b64] = item.url.split(",", 2);
-        return { image: Buffer.from(b64, "base64"), mime: meta.slice(5).split(";")[0] || "image/png" };
+        const buf = Buffer.from(b64, "base64");
+        return { image: buf, mime: sniffMime(buf, meta.slice(5).split(";")[0] || "image/png") };
       }
       const img = await fetch(item.url, { signal: AbortSignal.timeout(60_000) });
       if (!img.ok) throw new Error(`下载 Grok Imagine 结果失败 (${img.status})`);

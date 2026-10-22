@@ -70,7 +70,7 @@ export default async function InspirationPage({ searchParams }: { searchParams: 
           </div>
         </section>
       ))}
-      <p className="text-xs text-stone-400">示例图为原创示意插画，并非真实人物照片；实际效果取决于上传的照片与所用 AI 模型。</p>
+      <p className="text-xs text-stone-400">示例图由 AI（Grok Imagine）生成，图中人物均为虚构的成年人，并非真实人物照片；实际效果取决于上传的照片与所用 AI 模型。</p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 // 生成灵感广场 / 效果展示用的原创示意图（抽象人形剪影，非真实人物照片）。
-// 用法：node scripts/gen-seed-art.mjs  → 输出到 public/seed/
+// 没有 AI Key 时的兜底方案。默认只补齐缺失的文件，不会覆盖 AI 生成的示例图；加 --force 才会全部重画。
+// 用法：node scripts/gen-seed-art.mjs [--force]  → 输出到 public/seed/
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
@@ -90,7 +91,10 @@ function scene(art, [bg1, bg2], skin, shorts) {
   </svg>`;
 }
 
+const FORCE = process.argv.includes("--force");
+
 async function write(file, svg) {
+  if (!FORCE && fs.existsSync(path.join(OUT, file))) return 0;
   const buf = await sharp(Buffer.from(svg)).webp({ quality: 82 }).toBuffer();
   fs.writeFileSync(path.join(OUT, file), buf);
   return buf.length;
