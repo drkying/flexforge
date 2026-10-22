@@ -13,5 +13,8 @@ until node /prisma-cli/node_modules/prisma/build/index.js migrate deploy --schem
   sleep 3
 done
 
+echo "[flexforge] 写入初始风格数据（幂等）…"
+node ./prisma/seed.mjs || echo "[flexforge] 种子数据写入失败，跳过" >&2
+
 echo "[flexforge] 启动应用"
 exec "$@"

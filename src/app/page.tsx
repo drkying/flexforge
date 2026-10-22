@@ -1,7 +1,25 @@
 import { Studio } from "@/components/Studio";
 import { config } from "@/lib/config";
+import { prisma } from "@/lib/db";
+import { PRESET_CATEGORIES, labelOf } from "@/lib/options";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home({ searchParams }: { searchParams: Promise<{ style?: string }> }) {
+  const { style } = await searchParams;
+  const p = style
+    ? await prisma.stylePreset.findFirst({ where: { slug: style, enabled: true } }).catch(() => null)
+    : null;
+  const initialPreset = p
+    ? {
+        slug: p.slug,
+        name: p.name,
+        categoryLabel: labelOf(PRESET_CATEGORIES, p.category),
+        description: p.description,
+        intensity: p.intensity,
+        afterImage: p.afterImage,
+      }
+    : null;
   return (
     <div className="space-y-8">
       <section className="max-w-3xl">
@@ -15,7 +33,9 @@ export default function Home() {
           上传一张照片，选好想要的肌肉强度和体型风格。FlexForge 只改动身体线条，脸、发型、背景和光线都保持原样。
         </p>
       </section>
-      <Studio maxUploadMb={config.maxUploadMb} provider={config.aiProvider} />
+      <div id="studio" className="scroll-mt-20">
+        <Studio key={initialPreset?.slug ?? "none"} maxUploadMb={config.maxUploadMb} provider={config.aiProvider} initialPreset={initialPreset} />
+      </div>
       <section className="grid gap-4 sm:grid-cols-3">
         {[
           ["🧑", "身份不变", "提示词明确约束保留五官、表情与发型，只调整身材。"],

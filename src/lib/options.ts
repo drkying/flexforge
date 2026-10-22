@@ -13,6 +13,16 @@ export const STYLES = [
   { id: "bodybuilder", label: "健美比赛", desc: "围度大、分离度高" },
 ] as const;
 
+/** 灵感广场的风格分类（风格本身存放在数据库 StylePreset 表中） */
+export const PRESET_CATEGORIES = [
+  { id: "natural", label: "自然健身", desc: "日常可达成的健康体态" },
+  { id: "lean", label: "精瘦线条", desc: "低体脂、线条清晰" },
+  { id: "athlete", label: "运动员", desc: "为运动表现而生的身材" },
+  { id: "strength", label: "力量型", desc: "厚实、有分量的体格" },
+  { id: "bodybuilding", label: "健美舞台", desc: "围度与分离度拉满" },
+  { id: "sculpt", label: "局部塑形", desc: "针对某个部位重点强化" },
+] as const;
+
 export type Intensity = (typeof INTENSITIES)[number]["id"];
 export type Style = (typeof STYLES)[number]["id"];
 

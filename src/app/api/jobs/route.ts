@@ -15,6 +15,7 @@ const OptionsSchema = z.object({
   intensity: z.enum(INTENSITY_IDS, { errorMap: () => ({ message: "无效的肌肉强度选项" }) }),
   style: z.enum(STYLE_IDS, { errorMap: () => ({ message: "无效的体型风格选项" }) }),
   keepClothing: z.enum(["true", "false"]).transform((v) => v === "true"),
+  preset: z.string().max(64).regex(/^[a-z0-9-]*$/, "无效的风格").optional(),
   consent: z.literal("true", { errorMap: () => ({ message: "请先确认照片授权声明" }) }),
 });
 
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
     style: form.get("style") ?? "natural",
     keepClothing: form.get("keepClothing") ?? "true",
     consent: form.get("consent"),
+    preset: (form.get("preset") as string | null) || undefined,
   });
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "参数错误" }, { status: 400 });
@@ -74,7 +76,13 @@ export async function POST(req: Request) {
   const inputKey = newKey(user.id, "input");
   await storage().put(inputKey, normalized.image, "image/png");
 
-  const { intensity, style, keepClothing } = parsed.data;
+  const { intensity, style, keepClothing, preset: presetSlug } = parsed.data;
+  const preset = presetSlug
+    ? await prisma.stylePreset.findFirst({ where: { slug: presetSlug, enabled: true } })
+    : null;
+  if (presetSlug && !preset) {
+    return NextResponse.json({ error: "所选风格不存在或已下架，请重新选择" }, { status: 400 });
+  }
   const job = await prisma.job.create({
     data: {
       userId: user.id,
@@ -82,7 +90,8 @@ export async function POST(req: Request) {
       intensity,
       style,
       keepClothing,
-      prompt: buildPrompt({ intensity, style, keepClothing }),
+      presetSlug: preset?.slug ?? null,
+      prompt: buildPrompt({ intensity, style, keepClothing, presetFragment: preset?.promptFragment }),
       inputKey,
       inputMime: file.type,
       sizeBytes: file.size,

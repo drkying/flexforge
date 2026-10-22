@@ -32,6 +32,8 @@ model Job {
   intensity    String
   style        String
   keepClothing Boolean   @default(true)
+  /// 从灵感广场套用的风格预设 slug（可空）
+  presetSlug   String?
   prompt       String
   inputKey     String
   outputKey    String?
@@ -46,4 +48,41 @@ model Job {
 
   @@index([userId, createdAt])
   @@index([status])
+}
+
+/// 灵感广场中的体型风格预设（可在后台启用 / 停用 / 编辑）
+model StylePreset {
+  id             String     @id @default(cuid())
+  slug           String     @unique
+  name           String
+  category       String
+  description    String
+  promptFragment String
+  /// 套用时预选的肌肉强度：light / medium / strong / extreme
+  intensity      String     @default("medium")
+  beforeImage    String?
+  afterImage     String?
+  sortOrder      Int        @default(0)
+  enabled        Boolean    @default(true)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  showcases      Showcase[]
+
+  @@index([enabled, category, sortOrder])
+}
+
+/// 效果展示：精选的前后对比
+model Showcase {
+  id          String      @id @default(cuid())
+  title       String
+  caption     String?
+  styleId     String
+  style       StylePreset @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  beforeImage String
+  afterImage  String
+  sortOrder   Int         @default(0)
+  enabled     Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+
+  @@index([enabled, sortOrder])
 }

@@ -76,6 +76,7 @@ export function publicJob(job: {
   intensity: string;
   style: string;
   keepClothing: boolean;
+  presetSlug?: string | null;
   provider: string;
   error: string | null;
   outputKey: string | null;
@@ -91,6 +92,7 @@ export function publicJob(job: {
     intensity: job.intensity,
     style: job.style,
     keepClothing: job.keepClothing,
+    presetSlug: job.presetSlug ?? null,
     provider: job.provider,
     error: job.error,
     width: job.width,

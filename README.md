@@ -9,14 +9,16 @@
 - 📤 **上传照片**：支持 JPG / PNG / WebP，前后端双重校验格式与大小（默认 10MB），服务端自动按 EXIF 转正、限制最长边 2048px、去除元数据
 - 🎛️ **生成选项**：4 档肌肉强度（轻度紧致 / 健身有型 / 强壮厚实 / 健美冠军）× 4 种体型风格（自然健身 / 运动员 / 精瘦线条 / 健美比赛），可选择是否保留原有服装
 - 🤖 **可插拔 AI 服务**：`mock`（默认，无需 Key）/ `openai`（gpt-image-1 图像编辑）/ `replicate`（默认 FLUX Kontext）/ `xai`（Grok Imagine 图像编辑，可接自定义网关），提示词严格约束“只改身材、保留脸和背景”
+- 💡 **灵感广场** `/inspiration`：按分类（自然健身 / 精瘦线条 / 运动员 / 力量型 / 健美舞台 / 局部塑形）浏览 19 个原创体型风格，每个风格带简介、前后对比示意图和“一键套用”按钮，跳转到首页时自动选中该风格及推荐强度；风格的英文提示词片段会与 `src/lib/prompt.ts` 的基础约束（保留脸、背景）拼接
+- 🖼️ **效果展示** `/showcase`：精选前后对比，可按风格筛选，每条都能一键套用
 - ↔️ **前后对比滑块**：支持鼠标、触屏拖动和键盘操作
 - ⬇️ **下载**：结果图和原图都可下载
 - 🗂️ **我的作品**：查看、下载、删除历史生成记录
 - 👤 **账号**：免注册匿名使用（签名 Cookie 会话）；可选邮箱 + 密码注册，注册后自动保留匿名期间的作品，换设备登录也能查看
-- 🛡️ **管理后台** `/admin`：由环境变量 `ADMIN_PASSWORD` 保护，查看全部任务、状态统计、缩略图、错误信息，支持按状态筛选和分页
+- 🛡️ **管理后台** `/admin`：由环境变量 `ADMIN_PASSWORD` 保护，查看全部任务、状态统计、缩略图、错误信息，支持按状态筛选和分页；`/admin/styles` 可启用 / 停用 / 编辑风格（名称、分类、简介、提示词片段、默认强度、排序、示例图），并可隐藏效果展示条目
 - 🚦 **限流**：每个用户 24 小时内的生成次数上限（`DAILY_LIMIT`）
 - 🌗 **浅色 / 深色主题**：自动跟随系统
-- 🐳 **Docker 部署**：多阶段构建 + docker compose（应用 + PostgreSQL + 数据卷），容器启动时自动执行数据库迁移
+- 🐳 **Docker 部署**：多阶段构建 + docker compose（应用 + PostgreSQL + 数据卷），容器启动时自动执行数据库迁移和幂等的初始数据写入
 
 ## 技术栈
 
@@ -32,12 +34,16 @@
 ## 目录结构
 
 ```
-prisma/                 数据库模型与迁移
+prisma/                 数据库模型、迁移与种子数据（seed-data.mjs / seed.mjs）
+public/seed/            灵感广场与效果展示的示意图（原创插画，webp）
+scripts/gen-seed-art.mjs 重新生成示意图
 src/app/                页面与 API 路由
   page.tsx              首页（上传 + 生成 + 对比）
+  inspiration/          灵感广场
+  showcase/             效果展示
   history/              我的作品
   login/                登录 / 注册
-  admin/                管理后台
+  admin/                管理后台（admin/styles 为风格管理）
   api/jobs/             创建任务、查询、删除、读取图片
   api/auth/             注册 / 登录 / 退出
   api/admin/            后台登录 / 退出
@@ -122,6 +128,13 @@ XAI_IMAGE_MODEL=grok-imagine-image
 
 不配置时默认是 `mock` 模式：只做简单调色并加“MOCK PREVIEW”角标，用于演示和测试完整流程。
 
+### 灵感风格与种子数据
+
+- 风格存放在 `StylePreset` 表，效果展示存放在 `Showcase` 表，初始内容定义在 `prisma/seed-data.mjs`。
+- `prisma/seed.mjs` 是幂等的：按 `slug` 只创建缺失的风格；效果展示表为空时才写入。Docker 容器每次启动都会在迁移后执行一次，不会覆盖你在后台做过的修改。
+- 示例图是 `scripts/gen-seed-art.mjs` 生成的原创示意插画（抽象人形，非真实人物照片）。想换成真实 AI 生成的示例，可在 `/admin/styles` 里把示例图 URL 改成你自己的图片地址。
+- 生成时如果选了风格，提示词 = 强度描述 + 风格提示词片段 + 保留脸部 / 背景 / 服装等固定约束。
+
 ### 新增其他 AI 服务
 
 在 `src/lib/providers/` 下新建一个类实现 `ImageEditProvider` 接口（`edit({ image, width, height, prompt }) => { image, mime }`），然后在 `src/lib/providers/index.ts` 里注册一个新的 `AI_PROVIDER` 名称即可。
@@ -142,8 +155,9 @@ docker run -d --name flexforge-db -p 5432:5432 \
   -e POSTGRES_USER=flexforge -e POSTGRES_PASSWORD=flexforge -e POSTGRES_DB=flexforge \
   postgres:16-alpine
 
-# 4. 初始化数据库
+# 4. 初始化数据库并写入初始风格
 npx prisma migrate deploy
+npm run db:seed
 
 # 5. 启动开发服务器
 npm run dev
@@ -158,6 +172,8 @@ npm run dev
 | `npm run typecheck` | TypeScript 类型检查 |
 | `npm run db:migrate` | 修改 `schema.prisma` 后生成新迁移 |
 | `npm run db:studio` | 打开 Prisma Studio 查看数据 |
+| `npm run db:seed` | 写入初始风格与效果展示（幂等，只补缺失项，不覆盖后台修改） |
+| `npm run seed:art` | 重新生成 `public/seed/` 下的示意图 |
 
 ## Docker 部署
 
@@ -170,7 +186,7 @@ sed -i "s/^SESSION_SECRET=.*/SESSION_SECRET=\"$(openssl rand -hex 32)\"/" .env
 # 2. 构建并启动（应用 + PostgreSQL）
 docker compose up -d --build
 
-# 3. 查看日志：容器启动时会自动执行 prisma migrate deploy
+# 3. 查看日志：容器启动时会自动执行 prisma migrate deploy 和 prisma/seed.mjs（幂等）
 docker compose logs -f app
 ```
 

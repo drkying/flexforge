@@ -58,7 +58,7 @@ export function HistoryGrid() {
           <div className="mt-3 flex items-center justify-between text-sm">
             <div>
               <div className="font-medium">
-                {labelOf(INTENSITIES, j.intensity)} · {labelOf(STYLES, j.style)}
+                {labelOf(INTENSITIES, j.intensity)} · {j.presetSlug ? "灵感风格" : labelOf(STYLES, j.style)}
               </div>
               <div className="text-xs text-stone-500">
                 {new Date(j.createdAt).toLocaleString("zh-CN")} · {STATUS[j.status] ?? j.status}

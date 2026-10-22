@@ -56,7 +56,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">管理后台</h1>
-        <AdminLogout />
+        <div className="flex items-center gap-3">
+          <Link href="/admin/styles" className="btn-ghost px-3 py-1.5 text-sm">风格管理</Link>
+          <AdminLogout />
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Stat label="用户" value={users} />

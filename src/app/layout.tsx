@@ -24,14 +24,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="zh-CN" suppressHydrationWarning>
       <body className="min-h-screen">
         <header className="sticky top-0 z-20 border-b border-stone-200/70 bg-stone-50/80 backdrop-blur dark:border-stone-800/70 dark:bg-stone-950/80">
-          <nav className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
+          <nav className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:gap-6">
             <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
               <Logo />
-              <span>FlexForge</span>
+              <span className="hidden sm:inline">FlexForge</span>
               <span className="text-brand-600">肌塑</span>
             </Link>
-            <div className="flex items-center gap-4 text-sm text-stone-600 dark:text-stone-300">
+            <div className="flex items-center gap-3 overflow-x-auto whitespace-nowrap text-sm text-stone-600 sm:gap-4 dark:text-stone-300">
               <Link href="/" className="hover:text-brand-600">开始生成</Link>
+              <Link href="/inspiration" className="hover:text-brand-600">灵感广场</Link>
+              <Link href="/showcase" className="hover:text-brand-600">效果</Link>
               <Link href="/history" className="hover:text-brand-600">我的作品</Link>
             </div>
             <div className="ml-auto flex items-center gap-3 text-sm">

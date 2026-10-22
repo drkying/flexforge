@@ -8,10 +8,30 @@ import { CompareSlider } from "./CompareSlider";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 
-export function Studio({ maxUploadMb, provider }: { maxUploadMb: number; provider: string }) {
+export type StudioPreset = {
+  slug: string;
+  name: string;
+  categoryLabel: string;
+  description: string;
+  intensity: string;
+  afterImage: string | null;
+};
+
+export function Studio({
+  maxUploadMb,
+  provider,
+  initialPreset = null,
+}: {
+  maxUploadMb: number;
+  provider: string;
+  initialPreset?: StudioPreset | null;
+}) {
+  const [preset, setPreset] = useState<StudioPreset | null>(initialPreset);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [intensity, setIntensity] = useState<Intensity>("medium");
+  const [intensity, setIntensity] = useState<Intensity>(
+    (INTENSITIES.find((i) => i.id === initialPreset?.intensity)?.id ?? "medium") as Intensity,
+  );
   const [style, setStyle] = useState<Style>("natural");
   const [keepClothing, setKeepClothing] = useState(true);
   const [consent, setConsent] = useState(false);
@@ -55,6 +75,7 @@ export function Studio({ maxUploadMb, provider }: { maxUploadMb: number; provide
       fd.append("style", style);
       fd.append("keepClothing", String(keepClothing));
       fd.append("consent", "true");
+      if (preset) fd.append("preset", preset.slug);
       const res = await fetch("/api/jobs", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "提交失败，请稍后再试");
@@ -130,12 +151,32 @@ export function Studio({ maxUploadMb, provider }: { maxUploadMb: number; provide
         </div>
 
         <div>
-          <h2 className="mb-3 text-sm font-semibold text-stone-500">③ 体型风格</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {STYLES.map((s) => (
-              <Choice key={s.id} active={style === s.id} onClick={() => setStyle(s.id)} title={s.label} desc={s.desc} />
-            ))}
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-stone-500">③ 体型风格</h2>
+            <Link href="/inspiration" className="text-xs text-brand-600 hover:underline">去灵感广场挑选 →</Link>
           </div>
+          {preset ? (
+            <div className="flex items-center gap-3 rounded-xl border border-brand-500 bg-brand-50 p-3 dark:bg-brand-600/10" data-testid="selected-preset">
+              {preset.afterImage && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preset.afterImage} alt="" className="h-16 w-14 shrink-0 rounded-lg object-cover" />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-xs text-brand-700 dark:text-brand-400">已套用灵感风格 · {preset.categoryLabel}</div>
+                <div className="font-semibold">{preset.name}</div>
+                <p className="line-clamp-2 text-xs text-stone-500">{preset.description}</p>
+              </div>
+              <button type="button" className="btn-ghost shrink-0 px-3 py-1.5 text-xs" onClick={() => setPreset(null)}>
+                取消
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              {STYLES.map((s) => (
+                <Choice key={s.id} active={style === s.id} onClick={() => setStyle(s.id)} title={s.label} desc={s.desc} />
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="space-y-2 text-sm">

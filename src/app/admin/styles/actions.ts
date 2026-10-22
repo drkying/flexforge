@@ -1,0 +1,66 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { isAdmin } from "@/lib/admin";
+import { INTENSITY_IDS, PRESET_CATEGORIES } from "@/lib/options";
+
+async function requireAdmin() {
+  if (!(await isAdmin())) throw new Error("未登录管理后台");
+}
+
+function refresh() {
+  revalidatePath("/admin/styles");
+  revalidatePath("/inspiration");
+  revalidatePath("/showcase");
+}
+
+const StyleSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, "名称不能为空").max(40),
+  category: z.enum(PRESET_CATEGORIES.map((c) => c.id) as [string, ...string[]]),
+  description: z.string().trim().min(1, "描述不能为空").max(300),
+  promptFragment: z.string().trim().min(1, "提示词片段不能为空").max(600),
+  intensity: z.enum(INTENSITY_IDS),
+  sortOrder: z.coerce.number().int().min(-100000).max(100000),
+  beforeImage: z.string().trim().max(500).optional(),
+  afterImage: z.string().trim().max(500).optional(),
+  enabled: z.string().optional(),
+});
+
+export async function updateStyle(formData: FormData) {
+  await requireAdmin();
+  const d = StyleSchema.parse(Object.fromEntries(formData));
+  await prisma.stylePreset.update({
+    where: { id: d.id },
+    data: {
+      name: d.name,
+      category: d.category,
+      description: d.description,
+      promptFragment: d.promptFragment,
+      intensity: d.intensity,
+      sortOrder: d.sortOrder,
+      beforeImage: d.beforeImage || null,
+      afterImage: d.afterImage || null,
+      enabled: d.enabled === "on",
+    },
+  });
+  refresh();
+}
+
+export async function toggleStyle(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const s = await prisma.stylePreset.findUnique({ where: { id }, select: { enabled: true } });
+  if (s) await prisma.stylePreset.update({ where: { id }, data: { enabled: !s.enabled } });
+  refresh();
+}
+
+export async function toggleShowcase(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const s = await prisma.showcase.findUnique({ where: { id }, select: { enabled: true } });
+  if (s) await prisma.showcase.update({ where: { id }, data: { enabled: !s.enabled } });
+  refresh();
+}

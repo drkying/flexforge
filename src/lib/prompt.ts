@@ -14,9 +14,21 @@ const STYLE_TEXT: Record<Style, string> = {
   bodybuilder: "a classic bodybuilding look with full muscle bellies and strong separation",
 };
 
-export function buildPrompt(opts: { intensity: Intensity; style: Style; keepClothing: boolean }) {
+export function buildPrompt(opts: {
+  intensity: Intensity;
+  style: Style;
+  keepClothing: boolean;
+  /** 灵感广场风格预设的提示词片段（英文），设置后替代基础体型风格描述 */
+  presetFragment?: string | null;
+}) {
+  const look = opts.presetFragment?.trim()
+    ? `Target look: ${opts.presetFragment.trim().replace(/[.。]+$/, "")}.`
+    : null;
   return [
-    `Edit this photo so that the person's body has ${INTENSITY_TEXT[opts.intensity]}, in ${STYLE_TEXT[opts.style]}.`,
+    look
+      ? `Edit this photo so that the person's body has ${INTENSITY_TEXT[opts.intensity]}.`
+      : `Edit this photo so that the person's body has ${INTENSITY_TEXT[opts.intensity]}, in ${STYLE_TEXT[opts.style]}.`,
+    ...(look ? [look] : []),
     "Only change the body shape and musculature (shoulders, chest, arms, back, abdomen, legs).",
     "Keep the face exactly the same: identical facial features, expression, skin tone, hairstyle and identity. Do not beautify or alter the face.",
     "Keep the background, lighting, camera angle, framing, pose and image composition unchanged.",
