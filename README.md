@@ -1,0 +1,183 @@
+# FlexForge 肌塑
+
+上传一张照片，选择肌肉强度和体型风格，AI 只重塑身材线条，**脸部、发型、背景和光线保持原样**。生成后可以拖动滑块对比前后效果，并下载结果图。
+
+> 本项目为原创实现，未使用任何第三方站点的代码、设计或素材。
+
+## 功能
+
+- 📤 **上传照片**：支持 JPG / PNG / WebP，前后端双重校验格式与大小（默认 10MB），服务端自动按 EXIF 转正、限制最长边 2048px、去除元数据
+- 🎛️ **生成选项**：4 档肌肉强度（轻度紧致 / 健身有型 / 强壮厚实 / 健美冠军）× 4 种体型风格（自然健身 / 运动员 / 精瘦线条 / 健美比赛），可选择是否保留原有服装
+- 🤖 **可插拔 AI 服务**：`mock`（默认，无需 Key）/ `openai`（gpt-image-1 图像编辑）/ `replicate`（默认 FLUX Kontext），提示词严格约束“只改身材、保留脸和背景”
+- ↔️ **前后对比滑块**：支持鼠标、触屏拖动和键盘操作
+- ⬇️ **下载**：结果图和原图都可下载
+- 🗂️ **我的作品**：查看、下载、删除历史生成记录
+- 👤 **账号**：免注册匿名使用（签名 Cookie 会话）；可选邮箱 + 密码注册，注册后自动保留匿名期间的作品，换设备登录也能查看
+- 🛡️ **管理后台** `/admin`：由环境变量 `ADMIN_PASSWORD` 保护，查看全部任务、状态统计、缩略图、错误信息，支持按状态筛选和分页
+- 🚦 **限流**：每个用户 24 小时内的生成次数上限（`DAILY_LIMIT`）
+- 🌗 **浅色 / 深色主题**：自动跟随系统
+- 🐳 **Docker 部署**：多阶段构建 + docker compose（应用 + PostgreSQL + 数据卷），容器启动时自动执行数据库迁移
+
+## 技术栈
+
+| 部分 | 技术 |
+| --- | --- |
+| 前端 | Next.js 15（App Router）、React 19、TypeScript、Tailwind CSS 4 |
+| 后端 | Next.js Route Handlers（Node.js 运行时） |
+| 数据库 | PostgreSQL + Prisma ORM |
+| 图片处理 | sharp |
+| 文件存储 | 本地目录（默认）或 S3 兼容对象存储（MinIO / Cloudflare R2 / 阿里云 OSS 等） |
+| AI | OpenAI Images Edit / Replicate / Mock |
+
+## 目录结构
+
+```
+prisma/                 数据库模型与迁移
+src/app/                页面与 API 路由
+  page.tsx              首页（上传 + 生成 + 对比）
+  history/              我的作品
+  login/                登录 / 注册
+  admin/                管理后台
+  api/jobs/             创建任务、查询、删除、读取图片
+  api/auth/             注册 / 登录 / 退出
+  api/admin/            后台登录 / 退出
+  api/health/           健康检查
+src/components/         前端组件（Studio、CompareSlider、HistoryGrid…）
+src/lib/
+  providers/            AI 服务抽象：mock / openai / replicate
+  prompt.ts             提示词构建
+  jobs.ts               任务执行、图片规范化
+  storage.ts            文件存储（local / s3）
+  session.ts admin.ts   会话与后台鉴权
+docker/entrypoint.sh    容器启动脚本（先迁移再启动）
+```
+
+## 环境变量
+
+复制 `.env.example` 为 `.env` 后按需修改：
+
+| 变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `DATABASE_URL` | PostgreSQL 连接串（compose 部署时自动设置） | — |
+| `SESSION_SECRET` | **必填**，会话签名密钥，≥16 位随机字符串，可用 `openssl rand -hex 32` 生成 | — |
+| `ADMIN_PASSWORD` | 管理后台密码，留空则禁用 `/admin` | 空 |
+| `COOKIE_SECURE` | 通过 HTTPS 访问时设为 `true` | `false` |
+| `MAX_UPLOAD_MB` | 上传大小上限（MB） | `10` |
+| `DAILY_LIMIT` | 每用户 24 小时生成次数上限 | `20` |
+| `AI_PROVIDER` | `mock` / `openai` / `replicate` | `mock` |
+| `AI_TIMEOUT_MS` | 单次 AI 请求超时（毫秒） | `240000` |
+| `MOCK_DELAY_MS` | mock 模式模拟耗时 | `1500` |
+| `OPENAI_API_KEY` | OpenAI Key（`AI_PROVIDER=openai` 时必填） | — |
+| `OPENAI_BASE_URL` | OpenAI 或兼容网关地址 | `https://api.openai.com/v1` |
+| `OPENAI_IMAGE_MODEL` | 图像编辑模型 | `gpt-image-1` |
+| `OPENAI_IMAGE_QUALITY` | `low` / `medium` / `high` | `high` |
+| `OPENAI_INPUT_FIDELITY` | `high` 可更好保留脸部细节；模型不支持时留空 | `high` |
+| `REPLICATE_API_TOKEN` | Replicate Token（`AI_PROVIDER=replicate` 时必填） | — |
+| `REPLICATE_MODEL` | Replicate 模型（`owner/name`） | `black-forest-labs/flux-kontext-pro` |
+| `REPLICATE_IMAGE_FIELD` | 模型接收输入图片的字段名 | `input_image` |
+| `STORAGE_DRIVER` | `local` / `s3` | `local` |
+| `STORAGE_DIR` | 本地存储目录（Docker 中为 `/data/uploads`） | `./data/uploads` |
+| `S3_BUCKET` `S3_REGION` `S3_ENDPOINT` `S3_ACCESS_KEY_ID` `S3_SECRET_ACCESS_KEY` `S3_FORCE_PATH_STYLE` | S3 兼容存储配置（MinIO 需 `S3_FORCE_PATH_STYLE=true`） | — |
+
+> ⚠️ `.env` 已被 `.gitignore` 忽略，请勿把真实密钥提交到仓库。
+
+### 启用真实 AI 生成
+
+**OpenAI：**
+
+```env
+AI_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+```
+
+**Replicate：**
+
+```env
+AI_PROVIDER=replicate
+REPLICATE_API_TOKEN=r8_...
+```
+
+不配置时默认是 `mock` 模式：只做简单调色并加“MOCK PREVIEW”角标，用于演示和测试完整流程。
+
+### 新增其他 AI 服务
+
+在 `src/lib/providers/` 下新建一个类实现 `ImageEditProvider` 接口（`edit({ image, width, height, prompt }) => { image, mime }`），然后在 `src/lib/providers/index.ts` 里注册一个新的 `AI_PROVIDER` 名称即可。
+
+## 本地开发
+
+需要 Node.js 20+ 和一个 PostgreSQL 数据库。
+
+```bash
+# 1. 安装依赖
+npm install
+
+# 2. 准备环境变量
+cp .env.example .env
+
+# 3. 启动数据库（没有现成 Postgres 时可以用 Docker 起一个）
+docker run -d --name flexforge-db -p 5432:5432 \
+  -e POSTGRES_USER=flexforge -e POSTGRES_PASSWORD=flexforge -e POSTGRES_DB=flexforge \
+  postgres:16-alpine
+
+# 4. 初始化数据库
+npx prisma migrate deploy
+
+# 5. 启动开发服务器
+npm run dev
+```
+
+打开 http://localhost:3000 即可使用。常用命令：
+
+| 命令 | 作用 |
+| --- | --- |
+| `npm run dev` | 开发模式 |
+| `npm run build && npm start` | 生产构建并启动 |
+| `npm run typecheck` | TypeScript 类型检查 |
+| `npm run db:migrate` | 修改 `schema.prisma` 后生成新迁移 |
+| `npm run db:studio` | 打开 Prisma Studio 查看数据 |
+
+## Docker 部署
+
+```bash
+# 1. 准备环境变量（至少设置 SESSION_SECRET；需要后台就设置 ADMIN_PASSWORD）
+cp .env.example .env
+sed -i "s/^SESSION_SECRET=.*/SESSION_SECRET=\"$(openssl rand -hex 32)\"/" .env
+#   再按需修改 ADMIN_PASSWORD、AI_PROVIDER 与对应的 API Key
+
+# 2. 构建并启动（应用 + PostgreSQL）
+docker compose up -d --build
+
+# 3. 查看日志：容器启动时会自动执行 prisma migrate deploy
+docker compose logs -f app
+```
+
+默认访问 http://服务器IP:3000 ，可以通过 `.env` 中的 `APP_PORT` 修改对外端口。
+
+- 数据库数据保存在 `db-data` 卷，上传和生成的图片保存在 `uploads` 卷（容器内 `/data/uploads`）
+- 也可以在 `.env` 中设置 `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` 修改数据库账号
+- 健康检查接口：`GET /api/health`
+- 生产环境建议在前面加一层 Nginx / Caddy 配置 HTTPS，并设置 `COOKIE_SECURE=true`
+
+更新版本：
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+备份：
+
+```bash
+docker compose exec db pg_dump -U flexforge flexforge > backup.sql
+docker run --rm -v <项目名>_uploads:/data -v "$PWD":/backup alpine tar czf /backup/uploads.tgz -C /data .
+```
+
+## 说明与限制
+
+- 任务在应用进程内异步执行，前端轮询任务状态。单实例部署足够；如需多实例横向扩展，建议把任务执行改为独立队列（如 BullMQ + Redis）
+- AI 效果取决于所选模型：提示词已要求保留脸部、身份和背景，但生成式模型仍可能有细微改动
+- 请只上传本人或已获授权的成年人照片；生成内容禁止用于冒充、诽谤等违法用途
+
+## License
+
+MIT
