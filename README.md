@@ -86,7 +86,8 @@ docker/entrypoint.sh    容器启动脚本（先迁移再启动）
 | `XAI_BASE_URL` | xAI 接口地址，可换成兼容网关（需包含 `/v1`） | `https://api.x.ai/v1` |
 | `XAI_IMAGE_MODEL` | Grok Imagine 图像模型 | `grok-imagine-image` |
 | `XAI_RESPONSE_FORMAT` | `b64_json` / `url`，网关不支持时留空 | `b64_json` |
-| `XAI_INPUT_MAX_EDGE` | 发送前将输入图压缩为 JPEG 的最长边（像素） | `1280` |
+| `XAI_INPUT_MAX_EDGE` | 发送前将输入图压缩为 JPEG 的最长边（像素） | `2048` |
+| `XAI_RESOLUTION` | 输出分辨率 `1k` / `2k`，留空则不传 | `2k` |
 | `STORAGE_DRIVER` | `local` / `s3` | `local` |
 | `STORAGE_DIR` | 本地存储目录（Docker 中为 `/data/uploads`） | `./data/uploads` |
 | `S3_BUCKET` `S3_REGION` `S3_ENDPOINT` `S3_ACCESS_KEY_ID` `S3_SECRET_ACCESS_KEY` `S3_FORCE_PATH_STYLE` | S3 兼容存储配置（MinIO 需 `S3_FORCE_PATH_STYLE=true`） | — |
@@ -128,7 +129,7 @@ XAI_IMAGE_MODEL=grok-imagine-image
 
 可先用 `curl -H "Authorization: Bearer $XAI_API_KEY" $XAI_BASE_URL/models` 查看网关提供的模型名。
 
-> 实测提示：单次编辑约 7–12 秒；网关前若有宝塔 WAF / Nginx，默认请求体上限可能拦截大图（返回 HTML 页面），应用会把输入压缩成 ≤1280px 的 JPEG（约 100KB）来规避，如仍被拦截请调小 `XAI_INPUT_MAX_EDGE` 或调大网关的 `client_body_buffer_size`。Grok Imagine 偶尔会因输出审核返回 “Generated image rejected by content moderation”，重试一次通常即可。若网关只兼容 OpenAI 的 multipart 图像编辑接口，请改用 `AI_PROVIDER=openai` 并设置 `OPENAI_BASE_URL` / `OPENAI_IMAGE_MODEL`（同时把 `OPENAI_INPUT_FIDELITY`、`OPENAI_IMAGE_QUALITY` 留空）。
+> 实测提示：单次编辑 1k 输出约 7–10 秒，2k 输出约 12–13 秒（费用相同，脸部细节明显更清晰）。xAI 接口的请求体上限约 10MB（6.3MB 可用，10MB 返回 `length limit exceeded`），应用默认把输入压缩成 ≤2048px 的 JPEG（约 0.5MB）。若网关前有宝塔 WAF / Nginx 且请求体上限较小（会返回“Nginx缓冲区溢出”HTML 页面），请调大 `client_body_buffer_size` / `client_max_body_size`，或调小 `XAI_INPUT_MAX_EDGE`。Grok Imagine 偶尔会因输出审核返回 “Generated image rejected by content moderation”，重试一次通常即可。若网关只兼容 OpenAI 的 multipart 图像编辑接口，请改用 `AI_PROVIDER=openai` 并设置 `OPENAI_BASE_URL` / `OPENAI_IMAGE_MODEL`（同时把 `OPENAI_INPUT_FIDELITY`、`OPENAI_IMAGE_QUALITY` 留空）。
 
 不配置时默认是 `mock` 模式：只做简单调色并加“MOCK PREVIEW”角标，用于演示和测试完整流程。
 

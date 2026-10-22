@@ -31,8 +31,10 @@ export class XAIProvider implements ImageEditProvider {
   private baseUrl = (process.env.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/+$/, "");
   private model = process.env.XAI_IMAGE_MODEL || "grok-imagine-image";
   private responseFormat = process.env.XAI_RESPONSE_FORMAT ?? "b64_json";
-  /** 发送给接口前把输入图压缩为 JPEG 并限制最长边，避免请求体过大（部分网关 / WAF 限制在 1~2MB） */
-  private maxEdge = Number(process.env.XAI_INPUT_MAX_EDGE || 1280);
+  /** 发送前把输入图压缩为 JPEG 并限制最长边（2048px 约 0.5MB；xAI 接口请求体上限约 10MB） */
+  private maxEdge = Number(process.env.XAI_INPUT_MAX_EDGE || 2048);
+  /** 输出分辨率：1k / 2k，留空则不传（由接口决定，通常为 1k） */
+  private resolution = process.env.XAI_RESOLUTION ?? "2k";
 
   constructor() {
     if (!this.apiKey) throw new Error("AI_PROVIDER=xai 需要设置 XAI_API_KEY");
@@ -52,6 +54,7 @@ export class XAIProvider implements ImageEditProvider {
       n: 1,
     };
     if (this.responseFormat) body.response_format = this.responseFormat;
+    if (this.resolution) body.resolution = this.resolution;
 
     let res: Response;
     try {
