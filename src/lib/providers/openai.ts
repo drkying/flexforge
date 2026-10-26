@@ -30,7 +30,15 @@ export class OpenAIProvider implements ImageEditProvider {
     if (!this.apiKey) throw new Error("AI_PROVIDER=openai 需要设置 OPENAI_API_KEY");
   }
 
-  async edit({ image, prompt }: EditInput) {
+  /** gpt-image 系列支持的尺寸：1024x1024 / 1024x1536 / 1536x1024 / auto */
+  private sizeFor(ar?: string | null) {
+    if (ar === "1:1") return "1024x1024";
+    if (ar === "3:4") return "1024x1536";
+    if (ar === "4:3") return "1536x1024";
+    return this.size;
+  }
+
+  async edit({ image, prompt, aspectRatio }: EditInput) {
     const timeoutMs = Number(process.env.AI_TIMEOUT_MS ?? 240_000);
     const input = await sharp(image)
       .resize({ width: this.maxEdge, height: this.maxEdge, fit: "inside", withoutEnlargement: true })
@@ -43,7 +51,8 @@ export class OpenAIProvider implements ImageEditProvider {
     form.append("prompt", prompt);
     form.append("image", new Blob([new Uint8Array(input)], { type: "image/jpeg" }), "input.jpg");
     form.append("n", "1");
-    if (this.size) form.append("size", this.size);
+    const size = this.sizeFor(aspectRatio);
+    if (size) form.append("size", size);
     if (this.quality) form.append("quality", this.quality);
     if (this.fidelity) form.append("input_fidelity", this.fidelity);
 

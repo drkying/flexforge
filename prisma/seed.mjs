@@ -1,7 +1,7 @@
 // 幂等种子：只创建缺失的风格与展示，不覆盖管理员在后台做过的修改。
 // 用法：node prisma/seed.mjs（Docker 容器启动时会在迁移后自动执行）
 import { PrismaClient } from "@prisma/client";
-import { STYLES, SHOWCASES } from "./seed-data.mjs";
+import { STYLES, SHOWCASES, SCENE_TEMPLATES } from "./seed-data.mjs";
 
 const prisma = new PrismaClient();
 
@@ -21,6 +21,31 @@ async function main() {
         beforeImage: `/seed/style-${s.slug}-before.webp`,
         afterImage: `/seed/style-${s.slug}-after.webp`,
         sortOrder: (i + 1) * 10,
+      },
+    });
+    createdStyles++;
+  }
+
+  // 场景写真模板（默认仅管理员可见）
+  for (const [i, t] of SCENE_TEMPLATES.entries()) {
+    const exists = await prisma.stylePreset.findUnique({ where: { slug: t.slug }, select: { id: true } });
+    if (exists) continue;
+    await prisma.stylePreset.create({
+      data: {
+        slug: t.slug,
+        name: t.name,
+        nameEn: t.nameEn,
+        category: "scene",
+        description: t.description,
+        descriptionEn: t.descriptionEn,
+        promptFragment: t.promptFragment,
+        mode: "scene",
+        visibility: "admin",
+        aspectRatio: t.aspectRatio,
+        uploadHint: t.uploadHint,
+        beforeImage: `/seed/scene-${t.slug}-before.webp`,
+        afterImage: `/seed/scene-${t.slug}-after.webp`,
+        sortOrder: 1000 + (i + 1) * 10,
       },
     });
     createdStyles++;

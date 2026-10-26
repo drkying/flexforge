@@ -4,7 +4,8 @@ import { isAdmin } from "@/lib/admin";
 import { config } from "@/lib/config";
 import { INTENSITIES, PRESET_CATEGORIES, labelOf } from "@/lib/options";
 import { AdminLogin } from "@/components/AdminLogin";
-import { toggleShowcase, toggleStyle, updateStyle } from "./actions";
+import { toggleShowcase, toggleStyle, toggleVisibility, updateStyle } from "./actions";
+import { ASPECT_RATIOS, UPLOAD_HINTS } from "@/lib/presets";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "风格管理 · FlexForge 肌塑", robots: { index: false } };
@@ -45,6 +46,13 @@ export default async function AdminStylesPage() {
               <span className={`rounded-md px-2 py-0.5 text-xs ${s.enabled ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-stone-200 text-stone-600 dark:bg-stone-800"}`}>
                 {s.enabled ? "已启用" : "已停用"}
               </span>
+              <span className={`rounded-md px-2 py-0.5 text-xs ${s.visibility === "admin" ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" : "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300"}`}>
+                {s.visibility === "admin" ? "仅管理员" : "公开"}
+              </span>
+              <form action={toggleVisibility}>
+                <input type="hidden" name="id" value={s.id} />
+                <button className="btn-ghost px-3 py-1 text-xs">{s.visibility === "admin" ? "设为公开" : "设为仅管理员"}</button>
+              </form>
               <form action={toggleStyle}>
                 <input type="hidden" name="id" value={s.id} />
                 <button className="btn-ghost px-3 py-1 text-xs">{s.enabled ? "停用" : "启用"}</button>
@@ -63,9 +71,36 @@ export default async function AdminStylesPage() {
                   {INTENSITIES.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
                 </select>
               </Field>
+              <Field label="模式">
+                <select className="input" name="mode" defaultValue={s.mode}>
+                  <option value="body">body · 身材重塑</option>
+                  <option value="scene">scene · 场景写真（换装换场景）</option>
+                </select>
+              </Field>
+              <Field label="可见性">
+                <select className="input" name="visibility" defaultValue={s.visibility}>
+                  <option value="public">公开</option>
+                  <option value="admin">仅管理员可见</option>
+                </select>
+              </Field>
+              <Field label="输出画幅">
+                <select className="input" name="aspectRatio" defaultValue={s.aspectRatio}>
+                  {ASPECT_RATIOS.map((a) => <option key={a} value={a}>{a === "free" ? "跟随原图" : a}</option>)}
+                </select>
+              </Field>
+              <Field label="上传建议">
+                <select className="input" name="uploadHint" defaultValue={s.uploadHint ?? ""}>
+                  <option value="">（无）</option>
+                  {UPLOAD_HINTS.map((h) => <option key={h} value={h}>{h}</option>)}
+                </select>
+              </Field>
+              <Field label="英文名称"><input className="input" name="nameEn" defaultValue={s.nameEn ?? ""} maxLength={60} /></Field>
               <Field label="排序（越小越靠前）"><input className="input" name="sortOrder" type="number" defaultValue={s.sortOrder} /></Field>
               <Field label="简介（中文，展示给用户）" wide>
                 <textarea className="input min-h-16" name="description" defaultValue={s.description} required maxLength={300} />
+              </Field>
+              <Field label="英文简介" wide>
+                <textarea className="input min-h-12" name="descriptionEn" defaultValue={s.descriptionEn ?? ""} maxLength={400} />
               </Field>
               <Field label="提示词片段（英文，会拼接进生成提示词）" wide>
                 <textarea className="input min-h-16 font-mono text-xs" name="promptFragment" defaultValue={s.promptFragment} required maxLength={600} />

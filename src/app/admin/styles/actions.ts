@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { INTENSITY_IDS, PRESET_CATEGORIES } from "@/lib/options";
+import { ASPECT_RATIOS, UPLOAD_HINTS } from "@/lib/presets";
 
 async function requireAdmin() {
   if (!(await isAdmin())) throw new Error("未登录管理后台");
@@ -27,6 +28,12 @@ const StyleSchema = z.object({
   beforeImage: z.string().trim().max(500).optional(),
   afterImage: z.string().trim().max(500).optional(),
   enabled: z.string().optional(),
+  mode: z.enum(["body", "scene"]),
+  visibility: z.enum(["public", "admin"]),
+  aspectRatio: z.enum(ASPECT_RATIOS),
+  uploadHint: z.union([z.enum(UPLOAD_HINTS), z.literal("")]).optional(),
+  nameEn: z.string().trim().max(60).optional(),
+  descriptionEn: z.string().trim().max(400).optional(),
 });
 
 export async function updateStyle(formData: FormData) {
@@ -44,6 +51,12 @@ export async function updateStyle(formData: FormData) {
       beforeImage: d.beforeImage || null,
       afterImage: d.afterImage || null,
       enabled: d.enabled === "on",
+      mode: d.mode,
+      visibility: d.visibility,
+      aspectRatio: d.aspectRatio,
+      uploadHint: d.uploadHint || null,
+      nameEn: d.nameEn || null,
+      descriptionEn: d.descriptionEn || null,
     },
   });
   refresh();
@@ -54,6 +67,14 @@ export async function toggleStyle(formData: FormData) {
   const id = String(formData.get("id"));
   const s = await prisma.stylePreset.findUnique({ where: { id }, select: { enabled: true } });
   if (s) await prisma.stylePreset.update({ where: { id }, data: { enabled: !s.enabled } });
+  refresh();
+}
+
+export async function toggleVisibility(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const s = await prisma.stylePreset.findUnique({ where: { id }, select: { visibility: true } });
+  if (s) await prisma.stylePreset.update({ where: { id }, data: { visibility: s.visibility === "admin" ? "public" : "admin" } });
   refresh();
 }
 

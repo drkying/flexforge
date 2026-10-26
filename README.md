@@ -169,9 +169,16 @@ XAI_IMAGE_MODEL=grok-imagine-image
 - 没有 AI Key 时可运行 `npm run seed:art` 生成抽象示意插画作为兜底（默认只补齐缺失文件，`-- --force` 才会覆盖）。也可以在 `/admin/styles` 里把示例图 URL 换成你自己的图片。
 - 生成时如果选了风格，提示词 = 强度描述 + 风格提示词片段 + 保留脸部 / 背景 / 服装等固定约束。
 
+### 场景写真模板与“仅管理员可见”
+
+- 风格有两种模式（`StylePreset.mode`）：`body` 为原有的增肌塑形（原位编辑，保留服装/背景）；`scene` 为场景写真（换装换场景，只保留脸部、五官、肤色、发型、年龄和体型）。场景提示词由 `buildScenePrompt` 生成，固定附加“成年人、无裸露、无性暗示、不加真实品牌 Logo/文字”的约束。
+- 每个风格还有 `aspectRatio`（`free` / `1:1` / `3:4` / `4:3`，会传给模型：gpt-image-2 对应 `1024x1024` / `1024x1536` / `1536x1024` / `auto`，xAI 对应 `aspect_ratio`）、`uploadHint`（大头照 / 半身照 / 全身照），以及英文名称和描述 `nameEn` / `descriptionEn`。
+- `visibility`：`public` 所有人可见；`admin` 仅在带有管理员登录 Cookie 时出现在 `/inspiration`、`/showcase`、`GET /api/presets`，并显示“🔒 仅管理员可见”角标。非管理员用这些风格提交 `/api/jobs` 会返回 400。可在 `/admin/styles` 一键切换“设为公开 / 设为仅管理员”。
+- 种子数据内置 10 个场景模板（`SCENE_TEMPLATES`，默认 `visibility=admin`），示例图 `public/seed/scene-<slug>-before|after.webp` 使用虚构成年人通过 gpt-image-2 生成。
+
 ### 新增其他 AI 服务
 
-在 `src/lib/providers/` 下新建一个类实现 `ImageEditProvider` 接口（`edit({ image, width, height, prompt }) => { image, mime }`），然后在 `src/lib/providers/index.ts` 里注册一个新的 `AI_PROVIDER` 名称即可。
+在 `src/lib/providers/` 下新建一个类实现 `ImageEditProvider` 接口（`edit({ image, width, height, prompt, aspectRatio }) => { image, mime }`），然后在 `src/lib/providers/index.ts` 里注册一个新的 `AI_PROVIDER` 名称即可。
 
 ## 本地开发
 

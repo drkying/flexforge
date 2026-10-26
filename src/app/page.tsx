@@ -1,14 +1,14 @@
 import { Studio } from "@/components/Studio";
 import { config } from "@/lib/config";
-import { prisma } from "@/lib/db";
 import { PRESET_CATEGORIES, labelOf } from "@/lib/options";
+import { findUsablePreset } from "@/lib/presets";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ style?: string }> }) {
   const { style } = await searchParams;
   const p = style
-    ? await prisma.stylePreset.findFirst({ where: { slug: style, enabled: true } }).catch(() => null)
+    ? await findUsablePreset(style).catch(() => null)
     : null;
   const initialPreset = p
     ? {
@@ -18,6 +18,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         description: p.description,
         intensity: p.intensity,
         afterImage: p.afterImage,
+        mode: p.mode,
+        aspectRatio: p.aspectRatio,
+        uploadHint: p.uploadHint,
+        adminOnly: p.visibility === "admin",
       }
     : null;
   return (

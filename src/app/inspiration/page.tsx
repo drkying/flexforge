@@ -2,17 +2,23 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { INTENSITIES, PRESET_CATEGORIES, labelOf } from "@/lib/options";
 import { CompareSlider } from "@/components/CompareSlider";
+import { isAdmin } from "@/lib/admin";
+import { visibleWhere } from "@/lib/presets";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "灵感广场 · FlexForge 肌塑" };
 
 export default async function InspirationPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const { category } = await searchParams;
-  const active = PRESET_CATEGORIES.some((c) => c.id === category) ? category : undefined;
-  const presets = await prisma.stylePreset.findMany({
-    where: { enabled: true, ...(active ? { category: active } : {}) },
+  const admin = await isAdmin();
+  const all = await prisma.stylePreset.findMany({
+    where: visibleWhere(admin),
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
+  const usedCats = new Set(all.map((p) => p.category));
+  const cats = PRESET_CATEGORIES.filter((c) => usedCats.has(c.id));
+  const active = cats.some((c) => c.id === category) ? category : undefined;
+  const presets = active ? all.filter((p) => p.category === active) : all;
   const groups = PRESET_CATEGORIES.map((c) => ({ ...c, items: presets.filter((p) => p.category === c.id) })).filter(
     (g) => g.items.length > 0,
   );
@@ -30,7 +36,7 @@ export default async function InspirationPage({ searchParams }: { searchParams: 
 
       <nav className="flex flex-wrap gap-2" aria-label="风格分类">
         <CatLink href="/inspiration" active={!active}>全部</CatLink>
-        {PRESET_CATEGORIES.map((c) => (
+        {cats.map((c) => (
           <CatLink key={c.id} href={`/inspiration?category=${c.id}`} active={active === c.id}>
             {c.label}
           </CatLink>
@@ -55,11 +61,19 @@ export default async function InspirationPage({ searchParams }: { searchParams: 
                 )}
                 <div className="mt-3 flex flex-1 flex-col">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-semibold">{p.name}</h3>
-                    <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-                      {labelOf(INTENSITIES, p.intensity)}
+                    <h3 className="font-semibold">
+                      {p.name}
+                      {p.nameEn && <span className="ml-1.5 text-xs font-normal text-stone-400">{p.nameEn}</span>}
+                    </h3>
+                    <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                      {p.mode === "scene" ? `${p.uploadHint ?? "半身照"} · ${p.aspectRatio === "free" ? "原比例" : p.aspectRatio}` : labelOf(INTENSITIES, p.intensity)}
                     </span>
                   </div>
+                  {p.visibility === "admin" && (
+                    <span className="mt-1 inline-block w-fit rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" data-admin-only>
+                      🔒 仅管理员可见
+                    </span>
+                  )}
                   <p className="mt-1 flex-1 text-sm text-stone-500">{p.description}</p>
                   <Link href={`/?style=${p.slug}#studio`} className="btn-primary mt-3 w-full py-2 text-sm">
                     ⚡ 一键套用

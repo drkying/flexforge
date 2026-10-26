@@ -40,7 +40,7 @@ export class XAIProvider implements ImageEditProvider {
     if (!this.apiKey) throw new Error("AI_PROVIDER=xai 需要设置 XAI_API_KEY");
   }
 
-  async edit({ image, prompt }: EditInput) {
+  async edit({ image, prompt, aspectRatio }: EditInput) {
     const timeoutMs = Number(process.env.AI_TIMEOUT_MS ?? 240_000);
     const input = await sharp(image)
       .resize({ width: this.maxEdge, height: this.maxEdge, fit: "inside", withoutEnlargement: true })
@@ -55,6 +55,7 @@ export class XAIProvider implements ImageEditProvider {
     };
     if (this.responseFormat) body.response_format = this.responseFormat;
     if (this.resolution) body.resolution = this.resolution;
+    if (aspectRatio && aspectRatio !== "free") body.aspect_ratio = aspectRatio;
 
     let res: Response;
     try {

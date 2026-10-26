@@ -21,6 +21,7 @@ export const PRESET_CATEGORIES = [
   { id: "strength", label: "力量型", desc: "厚实、有分量的体格" },
   { id: "bodybuilding", label: "健美舞台", desc: "围度与分离度拉满" },
   { id: "sculpt", label: "局部塑形", desc: "针对某个部位重点强化" },
+  { id: "scene", label: "场景写真", desc: "换装换场景，保留你的脸" },
 ] as const;
 
 export type Intensity = (typeof INTENSITIES)[number]["id"];

@@ -15,6 +15,10 @@ export type StudioPreset = {
   description: string;
   intensity: string;
   afterImage: string | null;
+  mode?: string;
+  aspectRatio?: string;
+  uploadHint?: string | null;
+  adminOnly?: boolean;
 };
 
 export function Studio({
@@ -87,6 +91,7 @@ export function Studio({
     }
   }
 
+  const isScene = preset?.mode === "scene";
   const busy = submitting || job?.status === "QUEUED" || job?.status === "PROCESSING";
 
   return (
@@ -141,6 +146,7 @@ export function Studio({
           )}
         </div>
 
+        {!isScene && (
         <div>
           <h2 className="mb-3 text-sm font-semibold text-stone-500">② 肌肉强度</h2>
           <div className="grid grid-cols-2 gap-2">
@@ -149,10 +155,11 @@ export function Studio({
             ))}
           </div>
         </div>
+        )}
 
         <div>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-stone-500">③ 体型风格</h2>
+            <h2 className="text-sm font-semibold text-stone-500">{isScene ? "② 场景模板" : "③ 体型风格"}</h2>
             <Link href="/inspiration" className="text-xs text-brand-600 hover:underline">去灵感广场挑选 →</Link>
           </div>
           {preset ? (
@@ -162,8 +169,16 @@ export function Studio({
                 <img src={preset.afterImage} alt="" className="h-16 w-14 shrink-0 rounded-lg object-cover" />
               )}
               <div className="min-w-0 flex-1">
-                <div className="text-xs text-brand-700 dark:text-brand-400">已套用灵感风格 · {preset.categoryLabel}</div>
+                <div className="text-xs text-brand-700 dark:text-brand-400">
+                  已套用灵感风格 · {preset.categoryLabel}
+                  {preset.adminOnly && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">🔒 仅管理员可见</span>}
+                </div>
                 <div className="font-semibold">{preset.name}</div>
+                {isScene && (
+                  <div className="text-xs text-stone-500">
+                    建议上传{preset.uploadHint ?? "半身照"} · 输出画幅 {preset.aspectRatio && preset.aspectRatio !== "free" ? preset.aspectRatio : "跟随原图"} · 保留你的脸，换装换场景
+                  </div>
+                )}
                 <p className="line-clamp-2 text-xs text-stone-500">{preset.description}</p>
               </div>
               <button type="button" className="btn-ghost shrink-0 px-3 py-1.5 text-xs" onClick={() => setPreset(null)}>
@@ -180,10 +195,12 @@ export function Studio({
         </div>
 
         <div className="space-y-2 text-sm">
+          {!isScene && (
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={keepClothing} onChange={(e) => setKeepClothing(e.target.checked)} className="accent-brand-600" />
             保留原有服装
           </label>
+          )}
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-brand-600" />
             <span>我确认照片中是本人，或已获得照片中人物的同意，且其已年满 18 周岁。</span>

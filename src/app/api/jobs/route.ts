@@ -4,7 +4,8 @@ import { prisma } from "@/lib/db";
 import { config, ALLOWED_MIME } from "@/lib/config";
 import { getCurrentUser, getOrCreateUser } from "@/lib/session";
 import { storage } from "@/lib/storage";
-import { buildPrompt } from "@/lib/prompt";
+import { buildPrompt, buildScenePrompt } from "@/lib/prompt";
+import { findUsablePreset } from "@/lib/presets";
 import { INTENSITY_IDS, STYLE_IDS } from "@/lib/options";
 import { newKey, normalizeUpload, publicJob, runJob } from "@/lib/jobs";
 
@@ -77,9 +78,8 @@ export async function POST(req: Request) {
   await storage().put(inputKey, normalized.image, "image/png");
 
   const { intensity, style, keepClothing, preset: presetSlug } = parsed.data;
-  const preset = presetSlug
-    ? await prisma.stylePreset.findFirst({ where: { slug: presetSlug, enabled: true } })
-    : null;
+  // 仅管理员可见的模板对普通用户等同于不存在
+  const preset = presetSlug ? await findUsablePreset(presetSlug) : null;
   if (presetSlug && !preset) {
     return NextResponse.json({ error: "所选风格不存在或已下架，请重新选择" }, { status: 400 });
   }
@@ -91,7 +91,11 @@ export async function POST(req: Request) {
       style,
       keepClothing,
       presetSlug: preset?.slug ?? null,
-      prompt: buildPrompt({ intensity, style, keepClothing, presetFragment: preset?.promptFragment }),
+      aspectRatio: preset?.mode === "scene" && preset.aspectRatio !== "free" ? preset.aspectRatio : null,
+      prompt:
+        preset?.mode === "scene"
+          ? buildScenePrompt({ fragment: preset.promptFragment, aspectRatio: preset.aspectRatio })
+          : buildPrompt({ intensity, style, keepClothing, presetFragment: preset?.promptFragment }),
       inputKey,
       inputMime: file.type,
       sizeBytes: file.size,

@@ -4,6 +4,8 @@ export interface EditInput {
   width: number;
   height: number;
   prompt: string;
+  /** 期望输出画幅：1:1 / 3:4 / 4:3；空或 free = 跟随原图 */
+  aspectRatio?: string | null;
 }
 
 export interface EditOutput {

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { PRESET_CATEGORIES, labelOf } from "@/lib/options";
 import { CompareSlider } from "@/components/CompareSlider";
+import { isAdmin } from "@/lib/admin";
+import { visibleWhere } from "@/lib/presets";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "效果展示 · FlexForge 肌塑" };
@@ -9,7 +11,7 @@ export const metadata = { title: "效果展示 · FlexForge 肌塑" };
 export default async function ShowcasePage({ searchParams }: { searchParams: Promise<{ style?: string }> }) {
   const { style } = await searchParams;
   const items = await prisma.showcase.findMany({
-    where: { enabled: true, style: { enabled: true } },
+    where: { enabled: true, style: visibleWhere(await isAdmin()) },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     include: { style: true },
   });

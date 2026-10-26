@@ -42,3 +42,26 @@ export function buildPrompt(opts: {
     "Photorealistic, realistic and proportional anatomy, no added text or watermarks.",
   ].join(" ");
 }
+
+/**
+ * 场景写真（mode=scene）提示词：保留人物身份，替换服装与场景。
+ * 模板的 promptFragment 描述新服装 / 场景（以及该模板专属的安全约束）。
+ */
+export function buildScenePrompt(opts: { fragment: string; aspectRatio?: string | null }) {
+  const fragment = opts.fragment.trim().replace(/[.。]+$/, "");
+  const framing =
+    opts.aspectRatio === "1:1"
+      ? "square composition"
+      : opts.aspectRatio === "3:4"
+        ? "vertical portrait composition"
+        : opts.aspectRatio === "4:3"
+          ? "horizontal landscape composition"
+          : "a natural composition";
+  return [
+    "Create a new photorealistic photo of the same person shown in the input image.",
+    "Preserve their identity exactly: the same face, facial features, face shape, eyes, nose, mouth, skin tone, hairstyle, hair color, apparent age and body type, so friends would instantly recognize them.",
+    `New scene: the person ${fragment}.`,
+    `Use ${framing}, realistic lighting that matches the new setting, natural skin texture and realistic proportions.`,
+    "The person is an adult. No nudity, no sexual content, no minors. Do not add real company logos, brand names, flags or text; no watermarks.",
+  ].join(" ");
+}

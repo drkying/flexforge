@@ -42,10 +42,18 @@ export async function runJob(jobId: string) {
       width: job.width ?? 0,
       height: job.height ?? 0,
       prompt: job.prompt,
+      aspectRatio: job.aspectRatio,
     });
     // 统一输出尺寸与原图一致，方便前后对比
     let out = result.image;
-    if (job.width && job.height) {
+    // 场景模板指定了画幅时保留模型输出的比例（仅限制最长边）
+    const fixedAspect = job.aspectRatio && job.aspectRatio !== "free";
+    if (fixedAspect) {
+      out = await sharp(result.image)
+        .resize({ width: 2048, height: 2048, fit: "inside", withoutEnlargement: true })
+        .png()
+        .toBuffer();
+    } else if (job.width && job.height) {
       out = await sharp(result.image)
         .resize(job.width, job.height, { fit: "cover", position: "centre" })
         .png()

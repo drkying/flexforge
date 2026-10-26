@@ -41,7 +41,7 @@ export function CompareSlider({
       <img src={after} alt="生成结果" className="block h-auto w-full" draggable={false} />
       <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={before} alt="原图" className="block h-auto w-full" draggable={false} />
+        <img src={before} alt="原图" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
       </div>
       <span className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-0.5 text-xs text-white">
         原图
