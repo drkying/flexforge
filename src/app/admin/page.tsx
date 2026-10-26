@@ -58,6 +58,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <h1 className="text-2xl font-bold">管理后台</h1>
         <div className="flex items-center gap-3">
           <Link href="/admin/styles" className="btn-ghost px-3 py-1.5 text-sm">风格管理</Link>
+          <Link href="/admin/modes" className="btn-ghost px-3 py-1.5 text-sm">玩法与分类</Link>
+          <Link href="/admin/settings" className="btn-ghost px-3 py-1.5 text-sm">站点设置</Link>
           <AdminLogout />
         </div>
       </div>

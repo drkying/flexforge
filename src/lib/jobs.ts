@@ -43,6 +43,7 @@ export async function runJob(jobId: string) {
       height: job.height ?? 0,
       prompt: job.prompt,
       aspectRatio: job.aspectRatio,
+      quality: job.quality === "hd" ? "hd" : "standard",
     });
     // 统一输出尺寸与原图一致，方便前后对比
     let out = result.image;
@@ -75,6 +76,10 @@ export async function runJob(jobId: string) {
         durationMs: Date.now() - started,
       },
     });
+    // 失败退回本次扣除的积分
+    if (job.creditsCharged > 0) {
+      await prisma.user.update({ where: { id: job.userId }, data: { credits: { increment: job.creditsCharged } } }).catch(() => {});
+    }
   }
 }
 
@@ -85,6 +90,8 @@ export function publicJob(job: {
   style: string;
   keepClothing: boolean;
   presetSlug?: string | null;
+  quality?: string;
+  creditsCharged?: number;
   provider: string;
   error: string | null;
   outputKey: string | null;
@@ -101,6 +108,8 @@ export function publicJob(job: {
     style: job.style,
     keepClothing: job.keepClothing,
     presetSlug: job.presetSlug ?? null,
+    quality: job.quality ?? "standard",
+    creditsCharged: job.creditsCharged ?? 0,
     provider: job.provider,
     error: job.error,
     width: job.width,

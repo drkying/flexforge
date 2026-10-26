@@ -65,3 +65,30 @@ export function buildScenePrompt(opts: { fragment: string; aspectRatio?: string 
     "The person is an adult. No nudity, no sexual content, no minors. Do not add real company logos, brand names, flags or text; no watermarks.",
   ].join(" ");
 }
+
+/**
+ * 创意玩法（mode=creative）提示词：风格化输出（玩偶、手办、贴纸、拼图等），
+ * 仍保留可辨认的人物特征。模板的 promptFragment 是对目标画面的完整描述（名词短语）。
+ */
+export function buildCreativePrompt(opts: { fragment: string; aspectRatio?: string | null }) {
+  const fragment = opts.fragment.trim().replace(/[.。]+$/, "");
+  const framing =
+    opts.aspectRatio === "1:1" ? "square" : opts.aspectRatio === "3:4" ? "vertical" : opts.aspectRatio === "4:3" ? "horizontal" : "natural";
+  return [
+    "Using the person in the input image as the reference, create a new image:",
+    `${fragment}.`,
+    "Keep the person clearly recognizable in every depiction: the same face shape, eye shape, distinctive facial features, skin tone, hairstyle, hair colour and apparent age, adapted naturally to the art style.",
+    `Use a ${framing} composition with a polished, high-quality finish.`,
+    "The person is an adult. No nudity, no sexual content, no minors. Original design only: no existing cartoon, anime or game characters, no real brand logos or trademarks; only include text that is explicitly specified above; no watermarks.",
+  ].join(" ");
+}
+
+/** 按风格模式选择提示词构建方式 */
+export function buildPresetPrompt(
+  preset: { mode: string; promptFragment: string; aspectRatio: string },
+  body: { intensity: Intensity; style: Style; keepClothing: boolean },
+) {
+  if (preset.mode === "scene") return buildScenePrompt({ fragment: preset.promptFragment, aspectRatio: preset.aspectRatio });
+  if (preset.mode === "creative") return buildCreativePrompt({ fragment: preset.promptFragment, aspectRatio: preset.aspectRatio });
+  return buildPrompt({ ...body, presetFragment: preset.promptFragment });
+}

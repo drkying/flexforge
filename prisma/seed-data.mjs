@@ -156,3 +156,188 @@ export const SCENE_TEMPLATES = [
     promptFragment: "as an adult man in a minimal studio portrait, shirtless upper body wearing only a loose black necktie around the neck, standing against a plain light-grey studio wall with soft diffused light, framed from the upper chest up (upper torso only; nothing below the waist is visible), neutral confident expression, relaxed non-sexual pose like a fitness or magazine portrait. Adult male only; no nudity beyond a bare male chest; no sexual pose or content",
     aspectRatio: "3:4", uploadHint: "半身照", base: "base1" },
 ];
+
+// ───────────────────────── 玩法（一级分类）与子分类 ─────────────────────────
+export const PLAY_MODES = [
+  { id: "body", name: "增肌塑形", nameEn: "Muscle Sculpt", description: "只改身材线条，脸、服装和背景保持原样", kind: "body", order: 10 },
+  { id: "scene", name: "场景写真", nameEn: "Scene Portraits", description: "保留你的脸，换装、换场景、换画风", kind: "creative", order: 20 },
+  { id: "creative", name: "创意贴纸拼图", nameEn: "Stickers & Collage", description: "玩偶、贴纸、表情包与多格拼图", kind: "creative", order: 30 },
+];
+
+export const SUB_CATEGORIES = [
+  { id: "natural", modeId: "body", name: "自然健身", nameEn: "Natural", description: "日常可达成的健康体态", order: 10 },
+  { id: "lean", modeId: "body", name: "精瘦线条", nameEn: "Lean", description: "低体脂、线条清晰", order: 20 },
+  { id: "athlete", modeId: "body", name: "运动员", nameEn: "Athlete", description: "为运动表现而生的身材", order: 30 },
+  { id: "strength", modeId: "body", name: "力量型", nameEn: "Strength", description: "厚实、有分量的体格", order: 40 },
+  { id: "bodybuilding", modeId: "body", name: "健美舞台", nameEn: "Bodybuilding", description: "围度与分离度拉满", order: 50 },
+  { id: "sculpt", modeId: "body", name: "局部塑形", nameEn: "Targeted", description: "针对某个部位重点强化", order: 60 },
+  { id: "scene", modeId: "scene", name: "主题场景", nameEn: "Themed Scenes", description: "换装换场景，保留你的脸", order: 10 },
+  { id: "portrait", modeId: "scene", name: "人像风格", nameEn: "Portrait Styles", description: "职业照、胶片、电影感与海报", order: 20 },
+  { id: "toy", modeId: "creative", name: "玩偶手办", nameEn: "Toys & Figures", description: "把你变成毛绒玩偶、手办和纪念品", order: 10 },
+  { id: "sticker", modeId: "creative", name: "贴纸表情", nameEn: "Stickers", description: "表情包、剪纸贴纸与像素头像", order: 20 },
+  { id: "collage", modeId: "creative", name: "多格拼图", nameEn: "Collages", description: "四宫格、漫画分格与设定图", order: 30 },
+];
+
+// ───────────────────────── 公开的创意玩法（原创文案与提示词） ─────────────────────────
+// mode=scene：写实换装 / 换画风；mode=creative：风格化（保留可辨认的五官特征）。
+// base：生成示例图时使用的虚构成年人底图（scripts 内部使用，不影响运行）。
+export const CREATIVE_PRESETS = [
+  // —— 场景写真 · 人像风格 ——
+  {
+    slug: "pro-headshot", modeId: "scene", category: "portrait", mode: "scene", aspectRatio: "3:4", uploadHint: "半身照", base: "base2",
+    name: "职业形象照", nameEn: "Professional Headshot",
+    description: "纯色背景、柔和棚灯、得体西装，一张能直接放进简历和名片的形象照。",
+    descriptionEn: "Clean studio backdrop, soft key light and a tailored blazer — ready for your résumé or profile.",
+    promptFragment: "is photographed as a polished corporate headshot from the chest up, wearing a well-fitted dark blazer over a plain light shirt, against a smooth neutral grey studio backdrop with soft key light and gentle rim light, relaxed confident smile, shallow depth of field",
+  },
+  {
+    slug: "noir-cinema", modeId: "scene", category: "portrait", mode: "scene", aspectRatio: "3:4", uploadHint: "大头照", base: "base3",
+    name: "黑白电影感人像", nameEn: "Noir Cinema Portrait",
+    description: "高反差黑白、百叶窗光影与淡淡烟雾，像老电影里的一帧定格。",
+    descriptionEn: "High-contrast black and white with venetian-blind shadows, like a still from a classic film.",
+    promptFragment: "is shown in a moody black-and-white cinematic portrait from the shoulders up, wearing a dark overcoat with the collar turned up, hard side light falling through venetian blinds casting striped shadows across the face and wall, light haze in the air, fine film grain, deep blacks",
+  },
+  {
+    slug: "retro-film", modeId: "scene", category: "portrait", mode: "scene", aspectRatio: "3:4", uploadHint: "半身照", base: "base4",
+    name: "复古胶片写真", nameEn: "Retro Film Snapshot",
+    description: "暖黄色调、轻微漏光和颗粒感，午后街角的一张胶片随拍。",
+    descriptionEn: "Warm tones, light leaks and grain — a casual film snapshot on a sunny street corner.",
+    promptFragment: "is captured in a nostalgic 35mm film snapshot, half-body, wearing a cream knit cardigan over a simple tee, standing by an old shopfront on a quiet sunny street in late afternoon, warm faded colours, soft halation, a subtle orange light leak at the edge, visible film grain",
+  },
+  {
+    slug: "magazine-cover", modeId: "scene", category: "portrait", mode: "scene", aspectRatio: "3:4", uploadHint: "半身照", base: "base1",
+    name: "健身杂志封面", nameEn: "Fitness Magazine Cover",
+    description: "原创刊名《FORGE》的封面主角就是你：大标题、封面要点、杂志排版一应俱全。",
+    descriptionEn: "Star on the cover of the fictional magazine “FORGE”, complete with masthead and cover lines.",
+    promptFragment: "poses as the cover star of a fictional fitness magazine, half-body, wearing a fitted athletic zip jacket, bright clean studio background, with a bold masthead reading exactly \"FORGE\" at the top and three short cover lines in English: \"30-DAY STRENGTH PLAN\", \"EAT CLEAN, LIFT HEAVY\", \"ISSUE 07\"; professional magazine layout and lighting",
+  },
+  {
+    slug: "movie-poster", modeId: "scene", category: "portrait", mode: "scene", aspectRatio: "3:4", uploadHint: "半身照", base: "base5",
+    name: "电影海报风", nameEn: "Action Movie Poster",
+    description: "城市夜景、逆光剪影与大字片名《最后一组》，主角当然是你。",
+    descriptionEn: "City lights, dramatic backlight and the title “THE LAST SET” — starring you.",
+    promptFragment: "is the hero of an original action movie poster, half-body, wearing a dark utility jacket, determined expression, a rain-soaked city skyline at night behind with warm and teal backlight, cinematic colour grading, the title \"THE LAST SET\" in large bold letters near the bottom and a small line \"COMING SOON\" beneath it",
+  },
+  {
+    slug: "underwater-dive", modeId: "scene", category: "portrait", mode: "scene", aspectRatio: "4:3", uploadHint: "半身照", base: "base6",
+    name: "水下潜水", nameEn: "Underwater Dive",
+    description: "穿上潜水服，悬浮在清澈的蓝色海水中，阳光从水面洒下。",
+    descriptionEn: "Floating in clear blue water in a full wetsuit, with sunbeams from the surface above.",
+    promptFragment: "is scuba diving in clear tropical blue water, wearing a full-length long-sleeve black wetsuit, a diving mask pushed up on the forehead so the whole face is visible, a few small bubbles, sunbeams streaming down from the surface, a colourful coral reef and small fish in the background, underwater photography",
+  },
+  {
+    slug: "fisheye-selfie", modeId: "scene", category: "portrait", mode: "scene", aspectRatio: "1:1", uploadHint: "大头照", base: "base2",
+    name: "鱼眼合影自拍", nameEn: "Fisheye Crowd Selfie",
+    description: "超广角鱼眼镜头的夸张自拍，身后挤满了热情的卡通路人。",
+    descriptionEn: "An exaggerated fisheye selfie with a cheerful crowd of cartoon passers-by behind you.",
+    promptFragment: "takes a playful close-up selfie with an ultra-wide fisheye lens, the face large and slightly bulged in the centre, arm reaching toward the camera, while a crowd of original, generic cartoon people with simple rounded shapes and bright colours crowd in behind, waving and smiling, at a sunny outdoor festival; the person stays photorealistic while the crowd is cartoon",
+  },
+  // —— 创意 · 玩偶手办 ——
+  {
+    slug: "plush-doll", modeId: "creative", category: "toy", mode: "creative", aspectRatio: "1:1", uploadHint: "大头照", base: "base4",
+    name: "Q版毛绒玩偶", nameEn: "Chibi Plush Doll",
+    description: "软乎乎的大头毛绒公仔，保留你的发型和五官特点，摆在床头刚刚好。",
+    descriptionEn: "A soft big-head plush toy with your hairstyle and features, perfect for the bedside.",
+    promptFragment: "a cute chibi plush doll version of the person, with an oversized head, small soft body, felt and minky fabric textures, visible stitching, embroidered eyes that keep their eye shape, the same hairstyle and hair colour made of yarn, wearing a tiny version of their outfit, sitting on a cosy bed with soft daylight, product photo",
+  },
+  {
+    slug: "desk-figure", modeId: "creative", category: "toy", mode: "creative", aspectRatio: "1:1", uploadHint: "全身照", base: "base1",
+    name: "桌面手办", nameEn: "Desktop Figure",
+    description: "1/7 比例的精致树脂手办，配透明底座和包装盒，摆在你的电脑桌上。",
+    descriptionEn: "A detailed 1/7-scale resin figure with a clear base and box, sitting on your desk.",
+    promptFragment: "a detailed 1/7 scale painted resin collectible figure of the person in a confident standing pose on a round clear acrylic base, placed on a tidy wooden computer desk next to a keyboard, with a plain original-design collector box printed only with the word \"FORGE\" behind it, realistic product photography, soft window light",
+  },
+  {
+    slug: "polaroid-3d", modeId: "creative", category: "toy", mode: "creative", aspectRatio: "1:1", uploadHint: "半身照", base: "base3",
+    name: "立体拍立得", nameEn: "Pop-out Polaroid",
+    description: "人从拍立得相纸里“走”出来，半个身子探出相框，打破次元壁。",
+    descriptionEn: "You step out of an instant photo, half in the frame and half out.",
+    promptFragment: "an instant-film photo print lying on a table, with the person appearing to step out of the photo in 3D: their head, shoulders and one hand break out of the white instant-film border into the real room, casting a soft shadow on the print, playful optical illusion, realistic photo",
+  },
+  {
+    slug: "fridge-magnet", modeId: "creative", category: "toy", mode: "creative", aspectRatio: "1:1", uploadHint: "大头照", base: "base6",
+    name: "旅行冰箱贴", nameEn: "Travel Fridge Magnet",
+    description: "Q版的你骑在一座海边小城上，做成一枚立体树脂冰箱贴。",
+    descriptionEn: "A chibi you on a seaside-town souvenir magnet made of glossy resin.",
+    promptFragment: "a glossy 3D resin souvenir fridge magnet stuck on a white refrigerator door, showing a cute chibi version of the person waving above a miniature seaside town with colourful houses, a lighthouse and waves, the word \"HOLIDAY\" in raised letters at the bottom, realistic close-up product photo",
+  },
+  // —— 创意 · 贴纸表情 ——
+  {
+    slug: "papercut-sticker", modeId: "creative", category: "sticker", mode: "creative", aspectRatio: "1:1", uploadHint: "大头照", base: "base5",
+    name: "剪纸风贴纸", nameEn: "Papercut Sticker",
+    description: "层叠彩纸剪出的头像贴纸，带白色描边，手工质感满满。",
+    descriptionEn: "A layered paper-cut portrait sticker with a white die-cut border.",
+    promptFragment: "a layered paper-cut craft portrait sticker of the person's head and shoulders, made of several layers of coloured cardstock with visible paper edges and soft shadows between layers, keeping their hairstyle and facial features, with a thick white die-cut sticker border, on a plain pastel background",
+  },
+  {
+    slug: "emoji-3x3", modeId: "creative", category: "sticker", mode: "creative", aspectRatio: "1:1", uploadHint: "大头照", base: "base2",
+    name: "九宫格表情包", nameEn: "3×3 Emoji Stickers",
+    description: "9 个不同表情的 Q 版贴纸，配上“早安”“收到”“加油”等常用短语。",
+    descriptionEn: "Nine chibi stickers with different expressions and everyday Chinese phrases.",
+    promptFragment: "a 3x3 grid sheet of nine cute chibi cartoon stickers of the same person, each with a white die-cut border and a different expression and gesture: happy waving, laughing, thumbs up, surprised, sleepy, thinking, heart hands, crying with joy, cheering; each sticker has a short Chinese caption in clear bold lettering, in order: 早安, 哈哈, 收到, 真的吗, 困了, 让我想想, 爱你, 感动, 加油; flat pastel background",
+  },
+  {
+    slug: "emoji-4x4", modeId: "creative", category: "sticker", mode: "creative", aspectRatio: "1:1", uploadHint: "大头照", base: "base3",
+    name: "十六宫格表情包", nameEn: "4×4 Emoji Stickers",
+    description: "一次生成 16 个表情，从开心到抓狂全都有，聊天斗图不重样。",
+    descriptionEn: "Sixteen expressions in one sheet — from delighted to frazzled.",
+    promptFragment: "a 4x4 grid sheet of sixteen cute chibi cartoon sticker heads of the same person, each in its own cell with a white outline, showing sixteen clearly different expressions such as grinning, winking, shy blush, angry puff, shocked, smug, crying, sleepy, confused, cool with sunglasses, excited stars in eyes, facepalm, eating, sweating, love, celebrating; no text, clean flat pastel background",
+  },
+  {
+    slug: "pixel-avatar", modeId: "creative", category: "sticker", mode: "creative", aspectRatio: "1:1", uploadHint: "大头照", base: "base4",
+    name: "像素头像", nameEn: "Pixel Avatar",
+    description: "复古 16-bit 像素风头像，保留发型、配色和神态，适合做社交头像。",
+    descriptionEn: "A retro 16-bit pixel-art avatar that keeps your hairstyle and colours.",
+    promptFragment: "an original retro 16-bit pixel art portrait avatar of the person from the shoulders up, crisp square pixels, limited colour palette, keeping their hairstyle, hair colour, skin tone and expression, simple two-colour gradient background, centred composition",
+  },
+  // —— 创意 · 多格拼图 ——
+  {
+    slug: "fitness-chibi-grid", modeId: "creative", category: "collage", mode: "creative", aspectRatio: "1:1", uploadHint: "全身照", base: "base5",
+    name: "健身Q版拼图", nameEn: "Gym Chibi Collage",
+    description: "四格 Q 版小人：深蹲、卧推、拉伸、喝蛋白奶昔，记录你的健身日常。",
+    descriptionEn: "Four chibi panels: squats, bench press, stretching and a protein shake.",
+    promptFragment: "a 2x2 collage of four cute chibi cartoon illustrations of the same person in a gym, wearing a plain sporty tank top and shorts: doing a barbell squat, doing a bench press, stretching on a yoga mat, and happily drinking a protein shake; consistent character design, soft colours, thin white gutters between panels",
+  },
+  {
+    slug: "character-sheet", modeId: "creative", category: "collage", mode: "creative", aspectRatio: "4:3", uploadHint: "全身照", base: "base6",
+    name: "角色设定三视图", nameEn: "Character Turnaround",
+    description: "正面、侧面、背面三视图加表情小稿，把你变成动画原创角色。",
+    descriptionEn: "Front, side and back views plus expression sketches, like an animation model sheet.",
+    promptFragment: "an original anime-style character model sheet based on the person: full-body front view, side view and back view standing side by side in a neutral pose wearing the same outfit, plus three small head sketches with different expressions in the corner, clean line art with flat colours on a white background with light grid lines",
+  },
+  {
+    slug: "hairstyle-grid", modeId: "creative", category: "collage", mode: "scene", aspectRatio: "1:1", uploadHint: "大头照", base: "base1",
+    name: "发型对比九宫格", nameEn: "Hairstyle Try-on Grid",
+    description: "同一张脸试 9 种发型：寸头、背头、卷发、长发……理发前先看效果。",
+    descriptionEn: "Try nine hairstyles on the same face before your next haircut.",
+    promptFragment: "appears in a 3x3 photo grid of nine head-and-shoulders portraits with the same face, expression, lighting and plain grey background, each cell showing a different hairstyle: buzz cut, short textured crop, slicked back, side part, curly medium, wavy shoulder-length, long straight, top knot, and the original hairstyle; photorealistic, thin white gutters between cells",
+  },
+  {
+    slug: "comic-panels", modeId: "creative", category: "collage", mode: "creative", aspectRatio: "3:4", uploadHint: "半身照", base: "base2",
+    name: "漫画分格", nameEn: "Comic Strip",
+    description: "四格黑白漫画：早起、挤地铁、开会走神、下班狂奔，主角都是你。",
+    descriptionEn: "A four-panel manga strip about your workday — you are the main character.",
+    promptFragment: "an original four-panel vertical black-and-white manga comic strip starring the person, consistent character design with their hairstyle and features: panel 1 waking up to an alarm, panel 2 squeezed on a busy train, panel 3 daydreaming in a meeting, panel 4 running out of the office happily at sunset; screentone shading, speed lines, simple speech bubbles with short Chinese text: 起床了, 好挤, 发呆中, 下班啦",
+  },
+  {
+    slug: "office-day-4", modeId: "creative", category: "collage", mode: "scene", aspectRatio: "1:1", uploadHint: "半身照", base: "base3",
+    name: "打工人一日四宫格", nameEn: "Office Day in Four",
+    description: "写实四宫格：清晨咖啡、专注敲代码、午后会议、傍晚伸懒腰。",
+    descriptionEn: "A realistic four-photo grid: morning coffee, deep work, meeting, evening stretch.",
+    promptFragment: "appears in a realistic 2x2 photo grid documenting an office day, wearing the same smart-casual outfit in every frame: holding a coffee cup by a window in the morning, typing focused at a laptop, presenting at a whiteboard in a meeting room, and stretching happily at the desk at sunset; consistent identity, natural lighting, thin white gutters",
+  },
+  {
+    slug: "four-seasons", modeId: "creative", category: "collage", mode: "scene", aspectRatio: "1:1", uploadHint: "半身照", base: "base4",
+    name: "四季穿搭四宫格", nameEn: "Four Seasons Lookbook",
+    description: "春樱、夏海、秋林、冬雪，同一个你穿出四季的四种风格。",
+    descriptionEn: "Spring blossoms, summer sea, autumn woods and winter snow — four looks, one you.",
+    promptFragment: "appears in a 2x2 seasonal lookbook photo grid, half-body in each frame: a light trench coat under spring cherry blossoms, a linen shirt by a summer beach, a knit sweater and scarf in an autumn forest with orange leaves, a puffer jacket and beanie in winter snow; consistent identity, fashion photography, thin white gutters",
+  },
+  {
+    slug: "watercolor-portrait", modeId: "creative", category: "sticker", mode: "creative", aspectRatio: "3:4", uploadHint: "大头照", base: "base5",
+    name: "水彩手绘头像", nameEn: "Watercolor Portrait",
+    description: "柔和晕染的水彩手绘头像，留白和纸纹都在，适合做明信片。",
+    descriptionEn: "A soft hand-painted watercolor portrait with paper texture, postcard-ready.",
+    promptFragment: "a delicate hand-painted watercolor portrait of the person from the shoulders up, loose wet-on-wet washes, soft colour bleeding, visible cold-press paper texture and generous white space, a few light pencil sketch lines, keeping their likeness, hairstyle and expression",
+  },
+];

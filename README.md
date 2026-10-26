@@ -9,14 +9,15 @@
 - 📤 **上传照片**：支持 JPG / PNG / WebP，前后端双重校验格式与大小（默认 10MB），服务端自动按 EXIF 转正、限制最长边 2048px、去除元数据
 - 🎛️ **生成选项**：4 档肌肉强度（轻度紧致 / 健身有型 / 强壮厚实 / 健美冠军）× 4 种体型风格（自然健身 / 运动员 / 精瘦线条 / 健美比赛），可选择是否保留原有服装
 - 🤖 **可插拔 AI 服务**：`mock`（默认，无需 Key）/ `openai`（推荐 gpt-image-2 图像编辑）/ `replicate`（默认 FLUX Kontext）/ `xai`（Grok Imagine 图像编辑，可接自定义网关），提示词严格约束“只改身材、保留脸和背景”
-- 💡 **灵感广场** `/inspiration`：按分类（自然健身 / 精瘦线条 / 运动员 / 力量型 / 健美舞台 / 局部塑形）浏览 19 个原创体型风格，每个风格带简介、前后对比示意图和“一键套用”按钮，跳转到首页时自动选中该风格及推荐强度；风格的英文提示词片段会与 `src/lib/prompt.ts` 的基础约束（保留脸、背景）拼接
+- 💡 **灵感广场** `/inspiration`：顶部按“玩法”切换（增肌塑形 / 场景写真 / 创意贴纸拼图，后台可增改、排序、停用），下方按子分类筛选。内置 19 个原创体型风格 + 22 个公开创意玩法（职业形象照、黑白电影感、复古胶片、原创刊名杂志封面、电影海报、水下潜水、鱼眼合影、Q版毛绒玩偶、桌面手办、立体拍立得、旅行冰箱贴、剪纸贴纸、九宫格 / 十六宫格表情包、像素头像、水彩头像、健身Q版拼图、角色三视图、发型九宫格、漫画分格、打工人四宫格、四季穿搭），以及 10 个仅管理员可见的场景模板。每个模板带中英文名称与简介、上传建议、输出画幅、前后对比示意图和“一键套用”按钮
 - 🖼️ **效果展示** `/showcase`：精选前后对比，可按风格筛选，每条都能一键套用
 - ↔️ **前后对比滑块**：支持鼠标、触屏拖动和键盘操作
 - ⬇️ **下载**：结果图和原图都可下载
 - 🗂️ **我的作品**：查看、下载、删除历史生成记录
 - 👤 **账号**：免注册匿名使用（签名 Cookie 会话）；可选邮箱 + 密码注册，注册后自动保留匿名期间的作品，换设备登录也能查看
 - 🛡️ **管理后台** `/admin`：由环境变量 `ADMIN_PASSWORD` 保护，查看全部任务、状态统计、缩略图、错误信息，支持按状态筛选和分页；`/admin/styles` 可启用 / 停用 / 编辑风格（名称、分类、简介、提示词片段、默认强度、排序、示例图），并可隐藏效果展示条目
-- 🚦 **限流**：每个用户 24 小时内的生成次数上限（`DAILY_LIMIT`）
+- ⚙️ **站点设置** `/admin/settings`：游客模式、开放注册、邮箱验证 / 找回密码开关、注册赠送积分、每次生成消耗积分、每日次数、冷却时间（注册用户 / 游客）、上传大小、默认强度、画质档位、充值入口（占位）、玩法显示名称、生成等待页推广卡片（标题 / 描述 / 按钮 / 二维码上传）
+- 🚦 **限流与积分**：以上限制全部在 `POST /api/jobs` 中强制执行（管理员会话不受限）
 - 🌗 **浅色 / 深色主题**：自动跟随系统
 - 🐳 **Docker 部署**：多阶段构建 + docker compose（应用 + PostgreSQL + 数据卷），容器启动时自动执行数据库迁移和幂等的初始数据写入
 
@@ -70,7 +71,9 @@ docker/entrypoint.sh    容器启动脚本（先迁移再启动）
 | `ADMIN_PASSWORD` | 管理后台密码，留空则禁用 `/admin` | 空 |
 | `COOKIE_SECURE` | 通过 HTTPS 访问时设为 `true` | `false` |
 | `MAX_UPLOAD_MB` | 上传大小上限（MB） | `10` |
-| `DAILY_LIMIT` | 每用户 24 小时生成次数上限 | `20` |
+| `DAILY_LIMIT` | 每用户 24 小时生成次数上限（0 = 不限） | `20` |
+| `GUEST_MODE` `REGISTRATION_ENABLED` `EMAIL_VERIFICATION_REQUIRED` `PASSWORD_RESET_ENABLED` `REGISTRATION_BONUS_CREDITS` `CREDIT_COST_PER_GENERATION` `COOLDOWN_USER_SECONDS` `COOLDOWN_GUEST_SECONDS` `DEFAULT_INTENSITY` `QUALITY_TIER_ENABLED` `PAYMENT_ENABLED` `PROMO_*` | 站点设置的初始默认值，可在 `/admin/settings` 覆盖（见下文“站点设置”） | 见 `.env.example` |
+| `OPENAI_HD_QUALITY` | 高清档位发送的 `quality` 值 | `high` |
 | `AI_PROVIDER` | `mock` / `openai` / `replicate` / `xai` | `mock` |
 | `AI_TIMEOUT_MS` | 单次 AI 请求超时（毫秒） | `240000` |
 | `MOCK_DELAY_MS` | mock 模式模拟耗时 | `1500` |
@@ -175,6 +178,21 @@ XAI_IMAGE_MODEL=grok-imagine-image
 - 每个风格还有 `aspectRatio`（`free` / `1:1` / `3:4` / `4:3`，会传给模型：gpt-image-2 对应 `1024x1024` / `1024x1536` / `1536x1024` / `auto`，xAI 对应 `aspect_ratio`）、`uploadHint`（大头照 / 半身照 / 全身照），以及英文名称和描述 `nameEn` / `descriptionEn`。
 - `visibility`：`public` 所有人可见；`admin` 仅在带有管理员登录 Cookie 时出现在 `/inspiration`、`/showcase`、`GET /api/presets`，并显示“🔒 仅管理员可见”角标。非管理员用这些风格提交 `/api/jobs` 会返回 400。可在 `/admin/styles` 一键切换“设为公开 / 设为仅管理员”。
 - 种子数据内置 10 个场景模板（`SCENE_TEMPLATES`，默认 `visibility=admin`），示例图 `public/seed/scene-<slug>-before|after.webp` 使用虚构成年人通过 gpt-image-2 生成。
+
+### 玩法、子分类与创意模板
+
+- `PlayMode`（玩法，一级标签）：`id`、`name`、`nameEn`、`description`、`kind`（`body` 身材重塑 / `creative` 模板驱动）、`enabled`、`order`；`SubCategory`（子分类）挂在玩法下；`StylePreset.playModeId` + `category`（子分类 id）决定风格出现在哪个标签下。
+- `/admin/modes` 可编辑名称、简介、排序（↑ ↓）、启用状态，新增玩法 / 子分类，或把子分类移到其他玩法。停用玩法后其下风格对所有人隐藏且生成接口拒绝；停用子分类只在广场隐藏。
+- `StylePreset.mode` 决定提示词构建方式：`body`（原位编辑身材）、`scene`（写实换装换场景，`buildScenePrompt`）、`creative`（玩偶 / 贴纸 / 拼图等风格化，`buildCreativePrompt`）。后两者都会附加“成年人、无裸露、无性暗示、原创设计、不出现真实品牌与已有角色、只出现指定文字”的约束。
+- 创意模板定义在 `prisma/seed-data.mjs` 的 `CREATIVE_PRESETS`，示例图 `public/seed/creative-<slug>-before|after.webp` 由 gpt-image-2 基于虚构成年人底图生成。
+
+### 站点设置
+
+- 保存在 `SiteSetting` 表（单行 JSON）。数据库中没有的字段回落到环境变量（见 `.env.example` 的“站点设置默认值”），“恢复为环境变量默认值”会删除数据库中的设置。
+- 生成接口的检查顺序：游客模式 → 上传大小 → 风格可见性 → 冷却时间 → 24 小时次数 → 积分（原子扣减，失败 / 图片无效时退回）。返回码：401 `LOGIN_REQUIRED`、413、429 `COOLDOWN` / `DAILY_QUOTA`、402 `INSUFFICIENT_CREDITS`。管理员会话跳过冷却、次数和积分。
+- **邮箱验证与找回密码目前只是开关**：项目没有内置发信功能。开启“找回密码”只会在登录页显示“忘记密码？请联系管理员”；“注册需邮箱验证”在未配置 `SMTP_HOST` 时后台会标注“仅保存、暂不生效”，配置后也需自行接入发信流程。
+- “充值入口”为占位按钮，尚未接入任何支付。
+- 推广二维码上传后统一转为 PNG（最长边 512px），存放在存储驱动的 `site/promo-qr.png`，通过 `/api/site/promo-qr` 读取。
 
 ### 新增其他 AI 服务
 

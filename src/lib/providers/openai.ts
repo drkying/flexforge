@@ -38,7 +38,7 @@ export class OpenAIProvider implements ImageEditProvider {
     return this.size;
   }
 
-  async edit({ image, prompt, aspectRatio }: EditInput) {
+  async edit({ image, prompt, aspectRatio, quality }: EditInput) {
     const timeoutMs = Number(process.env.AI_TIMEOUT_MS ?? 240_000);
     const input = await sharp(image)
       .resize({ width: this.maxEdge, height: this.maxEdge, fit: "inside", withoutEnlargement: true })
@@ -53,7 +53,8 @@ export class OpenAIProvider implements ImageEditProvider {
     form.append("n", "1");
     const size = this.sizeFor(aspectRatio);
     if (size) form.append("size", size);
-    if (this.quality) form.append("quality", this.quality);
+    const q = quality === "hd" ? process.env.OPENAI_HD_QUALITY || "high" : this.quality;
+    if (q) form.append("quality", q);
     if (this.fidelity) form.append("input_fidelity", this.fidelity);
 
     let res: Response;
@@ -72,6 +73,9 @@ export class OpenAIProvider implements ImageEditProvider {
     }
 
     const text = await res.text();
+    if (res.status === 524 || res.status === 504) {
+      throw new Error(`图像编辑服务网关超时 (${res.status})：上游生成耗时过长，请稍后重试`);
+    }
     if (!text.trimStart().startsWith("{")) {
       throw new Error(`图像编辑服务返回了非 JSON 响应 (${res.status})：请检查 OPENAI_BASE_URL（需包含 /v1）或网关请求体大小限制`);
     }

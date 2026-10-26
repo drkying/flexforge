@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { INTENSITIES, STYLES, type Intensity, type Style } from "@/lib/options";
 import type { PublicJob } from "@/lib/jobs";
+import type { PublicSettings } from "@/lib/settings";
 import { CompareSlider } from "./CompareSlider";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
@@ -19,22 +20,31 @@ export type StudioPreset = {
   aspectRatio?: string;
   uploadHint?: string | null;
   adminOnly?: boolean;
+  /** 所属玩法名称（用于标题） */
+  modeLabel?: string | null;
 };
 
 export function Studio({
-  maxUploadMb,
+  settings,
   provider,
   initialPreset = null,
+  loggedIn = false,
+  isAdmin = false,
 }: {
-  maxUploadMb: number;
+  settings: PublicSettings;
   provider: string;
   initialPreset?: StudioPreset | null;
+  loggedIn?: boolean;
+  isAdmin?: boolean;
 }) {
+  const maxUploadMb = settings.maxUploadMb;
+  const [credits, setCredits] = useState<number | null>(null);
+  const [quality, setQuality] = useState<"standard" | "hd">("standard");
   const [preset, setPreset] = useState<StudioPreset | null>(initialPreset);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [intensity, setIntensity] = useState<Intensity>(
-    (INTENSITIES.find((i) => i.id === initialPreset?.intensity)?.id ?? "medium") as Intensity,
+    (INTENSITIES.find((i) => i.id === initialPreset?.intensity)?.id ?? settings.defaultIntensity) as Intensity,
   );
   const [style, setStyle] = useState<Style>("natural");
   const [keepClothing, setKeepClothing] = useState(true);
@@ -46,6 +56,17 @@ export function Studio({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  // 积分余额（仅在开启积分消耗时显示）
+  const cost = settings.creditCostPerGeneration * (quality === "hd" ? settings.hdCostMultiplier : 1);
+  const jobDone = job?.status === "SUCCEEDED" || job?.status === "FAILED";
+  useEffect(() => {
+    if (settings.creditCostPerGeneration <= 0) return;
+    fetch("/api/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setCredits(d.user?.credits ?? 0))
+      .catch(() => {});
+  }, [settings.creditCostPerGeneration, jobDone, job?.id]);
 
   // 轮询任务状态
   useEffect(() => {
@@ -79,6 +100,7 @@ export function Studio({
       fd.append("style", style);
       fd.append("keepClothing", String(keepClothing));
       fd.append("consent", "true");
+      if (settings.qualityTierEnabled) fd.append("quality", quality);
       if (preset) fd.append("preset", preset.slug);
       const res = await fetch("/api/jobs", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
@@ -91,7 +113,9 @@ export function Studio({
     }
   }
 
-  const isScene = preset?.mode === "scene";
+  // 非 body 的模板（场景 / 创意）不显示肌肉强度、体型风格与保留服装选项
+  const isScene = !!preset && preset.mode !== "body";
+  const needLogin = !settings.guestMode && !loggedIn && !isAdmin;
   const busy = submitting || job?.status === "QUEUED" || job?.status === "PROCESSING";
 
   return (
@@ -159,7 +183,7 @@ export function Studio({
 
         <div>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-stone-500">{isScene ? "② 场景模板" : "③ 体型风格"}</h2>
+            <h2 className="text-sm font-semibold text-stone-500">{isScene ? `② ${preset?.mode === "creative" ? "创意玩法" : "场景模板"}` : "③ 体型风格"}</h2>
             <Link href="/inspiration" className="text-xs text-brand-600 hover:underline">去灵感广场挑选 →</Link>
           </div>
           {preset ? (
@@ -170,13 +194,13 @@ export function Studio({
               )}
               <div className="min-w-0 flex-1">
                 <div className="text-xs text-brand-700 dark:text-brand-400">
-                  已套用灵感风格 · {preset.categoryLabel}
+                  已套用{preset.modeLabel ? ` · ${preset.modeLabel}` : "灵感风格"} · {preset.categoryLabel}
                   {preset.adminOnly && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">🔒 仅管理员可见</span>}
                 </div>
                 <div className="font-semibold">{preset.name}</div>
                 {isScene && (
                   <div className="text-xs text-stone-500">
-                    建议上传{preset.uploadHint ?? "半身照"} · 输出画幅 {preset.aspectRatio && preset.aspectRatio !== "free" ? preset.aspectRatio : "跟随原图"} · 保留你的脸，换装换场景
+                    建议上传{preset.uploadHint ?? "半身照"} · 输出画幅 {preset.aspectRatio && preset.aspectRatio !== "free" ? preset.aspectRatio : "跟随原图"} · {preset.mode === "creative" ? "保留你的五官特征" : "保留你的脸，换装换场景"}
                   </div>
                 )}
                 <p className="line-clamp-2 text-xs text-stone-500">{preset.description}</p>
@@ -207,10 +231,45 @@ export function Studio({
           </label>
         </div>
 
+        {settings.qualityTierEnabled && (
+          <div>
+            <h2 className="mb-3 text-sm font-semibold text-stone-500">画质</h2>
+            <div className="grid grid-cols-2 gap-2" data-testid="quality">
+              <Choice active={quality === "standard"} onClick={() => setQuality("standard")} title="标准" desc="速度更快" />
+              <Choice
+                active={quality === "hd"}
+                onClick={() => setQuality("hd")}
+                title="高清"
+                desc={settings.creditCostPerGeneration > 0 ? `细节更丰富，消耗 ×${settings.hdCostMultiplier} 积分` : "细节更丰富，耗时更长"}
+              />
+            </div>
+          </div>
+        )}
+
+        {settings.creditCostPerGeneration > 0 && (
+          <div className="flex items-center justify-between rounded-lg bg-stone-100 px-3 py-2 text-sm dark:bg-stone-800" data-testid="credits">
+            <span>
+              剩余积分 <b>{credits ?? "…"}</b> · 本次消耗 {cost}
+              {!loggedIn && settings.registrationBonusCredits > 0 && (
+                <Link href="/login" className="ml-2 text-brand-600 hover:underline">注册送 {settings.registrationBonusCredits} 积分</Link>
+              )}
+            </span>
+            {settings.paymentEnabled && (
+              <button type="button" className="btn-ghost px-3 py-1 text-xs" disabled title="支付功能即将上线">充值（即将上线）</button>
+            )}
+          </div>
+        )}
+
+        {needLogin && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            当前站点需要登录后才能生成，<Link href="/login" className="font-medium underline">去登录 / 注册</Link>
+          </p>
+        )}
+
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300">{error}</p>}
 
-        <button className="btn-primary w-full" onClick={generate} disabled={busy || !file || !consent}>
-          {busy ? <Spinner /> : "💪"} {busy ? "正在重塑…" : "开始生成"}
+        <button className="btn-primary w-full" onClick={generate} disabled={busy || !file || !consent || needLogin}>
+          {busy ? <Spinner /> : "💪"} {busy ? (isScene ? "正在生成…" : "正在重塑…") : "开始生成"}
         </button>
         {!busy && (!file || !consent) && (
           <p className="-mt-3 text-center text-xs text-stone-500" aria-live="polite">
@@ -240,8 +299,9 @@ export function Studio({
             <img src={job.inputUrl} alt="原图" className="max-h-[560px] w-auto opacity-40 blur-[2px]" />
             <div className="absolute flex flex-col items-center gap-3">
               <Spinner big />
-              <p className="font-medium">{job.status === "QUEUED" ? "排队中…" : "AI 正在重塑身材…"}</p>
+              <p className="font-medium">{job.status === "QUEUED" ? "排队中…" : isScene ? "AI 正在生成…" : "AI 正在重塑身材…"}</p>
               <p className="text-xs text-stone-500">通常需要 10–60 秒，请不要关闭页面</p>
+              {settings.promo && <PromoCard promo={settings.promo} />}
             </div>
           </div>
         )}
@@ -263,6 +323,26 @@ export function Studio({
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function PromoCard({ promo }: { promo: NonNullable<PublicSettings["promo"]> }) {
+  return (
+    <div className="mt-3 flex max-w-sm items-center gap-3 rounded-xl border border-stone-200 bg-white/95 p-3 text-left shadow-lg dark:border-stone-700 dark:bg-stone-900/95" data-testid="promo-card">
+      {promo.qrUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={promo.qrUrl} alt="二维码" className="h-20 w-20 shrink-0 rounded-lg object-contain" />
+      )}
+      <div className="min-w-0 flex-1">
+        {promo.title && <div className="font-semibold">{promo.title}</div>}
+        {promo.description && <p className="mt-0.5 text-xs text-stone-500">{promo.description}</p>}
+        {promo.buttonText && promo.buttonUrl && (
+          <a href={promo.buttonUrl} target="_blank" rel="noopener noreferrer" className="btn-primary mt-2 inline-flex px-3 py-1 text-xs">
+            {promo.buttonText}
+          </a>
+        )}
+      </div>
     </div>
   );
 }

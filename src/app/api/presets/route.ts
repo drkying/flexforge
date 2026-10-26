@@ -12,7 +12,7 @@ export async function GET() {
     where: visibleWhere(admin),
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
-      slug: true, name: true, nameEn: true, category: true, mode: true, visibility: true,
+      slug: true, name: true, nameEn: true, category: true, playModeId: true, mode: true, visibility: true,
       description: true, descriptionEn: true, intensity: true, aspectRatio: true, uploadHint: true,
       beforeImage: true, afterImage: true,
     },

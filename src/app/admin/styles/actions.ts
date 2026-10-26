@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
-import { INTENSITY_IDS, PRESET_CATEGORIES } from "@/lib/options";
-import { ASPECT_RATIOS, UPLOAD_HINTS } from "@/lib/presets";
+import { INTENSITY_IDS } from "@/lib/options";
+import { ASPECT_RATIOS, PRESET_MODES, UPLOAD_HINTS } from "@/lib/presets";
 
 async function requireAdmin() {
   if (!(await isAdmin())) throw new Error("未登录管理后台");
@@ -20,7 +20,7 @@ function refresh() {
 const StyleSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1, "名称不能为空").max(40),
-  category: z.enum(PRESET_CATEGORIES.map((c) => c.id) as [string, ...string[]]),
+  category: z.string().min(1).max(64),
   description: z.string().trim().min(1, "描述不能为空").max(300),
   promptFragment: z.string().trim().min(1, "提示词片段不能为空").max(600),
   intensity: z.enum(INTENSITY_IDS),
@@ -28,7 +28,7 @@ const StyleSchema = z.object({
   beforeImage: z.string().trim().max(500).optional(),
   afterImage: z.string().trim().max(500).optional(),
   enabled: z.string().optional(),
-  mode: z.enum(["body", "scene"]),
+  mode: z.enum(PRESET_MODES),
   visibility: z.enum(["public", "admin"]),
   aspectRatio: z.enum(ASPECT_RATIOS),
   uploadHint: z.union([z.enum(UPLOAD_HINTS), z.literal("")]).optional(),
@@ -39,11 +39,15 @@ const StyleSchema = z.object({
 export async function updateStyle(formData: FormData) {
   await requireAdmin();
   const d = StyleSchema.parse(Object.fromEntries(formData));
+  // 子分类必须存在；玩法由子分类决定
+  const sub = await prisma.subCategory.findUnique({ where: { id: d.category }, select: { modeId: true } });
+  if (!sub) throw new Error("子分类不存在");
   await prisma.stylePreset.update({
     where: { id: d.id },
     data: {
       name: d.name,
       category: d.category,
+      playModeId: sub.modeId,
       description: d.description,
       promptFragment: d.promptFragment,
       intensity: d.intensity,

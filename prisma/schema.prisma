@@ -12,6 +12,8 @@ model User {
   id           String   @id @default(cuid())
   email        String?  @unique
   passwordHash String?
+  /// 剩余积分（仅当站点设置“每次生成消耗积分” > 0 时才会扣减）
+  credits      Int      @default(0)
   createdAt    DateTime @default(now())
   jobs         Job[]
 }
@@ -36,6 +38,10 @@ model Job {
   presetSlug   String?
   /// 输出画幅（来自风格预设，空 = 跟随原图）
   aspectRatio  String?
+  /// 画质档位：standard / hd（站点设置开启“画质档位”时可选）
+  quality      String    @default("standard")
+  /// 本次生成扣除的积分（失败时退回）
+  creditsCharged Int     @default(0)
   prompt       String
   inputKey     String
   outputKey    String?
@@ -62,7 +68,10 @@ model StylePreset {
   promptFragment String
   /// 套用时预选的肌肉强度：light / medium / strong / extreme
   intensity      String     @default("medium")
-  /// body：只重塑身材；scene：换装 / 换场景，保留人物身份
+  /// 所属玩法（一级分类）；category 为玩法下的子分类 id
+  playModeId     String?
+  playMode       PlayMode?  @relation(fields: [playModeId], references: [id], onDelete: SetNull)
+  /// 提示词构建方式 —— body：只重塑身材；scene：换装 / 换场景（写实）；creative：创意风格化（玩偶、贴纸、拼图等）
   mode           String     @default("body")
   /// public：所有人可见；admin：仅登录管理后台的会话可见可用
   visibility     String     @default("public")
@@ -82,6 +91,7 @@ model StylePreset {
 
   @@index([enabled, category, sortOrder])
   @@index([visibility])
+  @@index([playModeId])
 }
 
 /// 效果展示：精选的前后对比
@@ -98,4 +108,42 @@ model Showcase {
   createdAt   DateTime    @default(now())
 
   @@index([enabled, sortOrder])
+}
+
+/// 一级玩法分类（灵感广场顶部的模式标签），可在后台编辑名称、排序与启用状态
+model PlayMode {
+  id            String        @id
+  name          String
+  nameEn        String?
+  description   String?
+  /// body：身材重塑（显示肌肉强度等参数）；creative：模板驱动（场景 / 创意）
+  kind          String        @default("body")
+  enabled       Boolean       @default(true)
+  order         Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  subCategories SubCategory[]
+  presets       StylePreset[]
+}
+
+/// 玩法下的子分类（灵感广场的筛选标签）
+model SubCategory {
+  id          String   @id
+  modeId      String
+  mode        PlayMode @relation(fields: [modeId], references: [id], onDelete: Cascade)
+  name        String
+  nameEn      String?
+  description String?
+  enabled     Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([modeId, order])
+}
+
+/// 站点设置（单行，id 固定为 1）；未设置的字段回落到环境变量默认值
+model SiteSetting {
+  id        Int      @id @default(1)
+  data      Json
+  updatedAt DateTime @updatedAt
 }

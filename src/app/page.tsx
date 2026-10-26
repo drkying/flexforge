@@ -1,20 +1,33 @@
 import { Studio } from "@/components/Studio";
 import { config } from "@/lib/config";
-import { PRESET_CATEGORIES, labelOf } from "@/lib/options";
+import { prisma } from "@/lib/db";
+import { isAdmin } from "@/lib/admin";
+import { getCurrentUser } from "@/lib/session";
 import { findUsablePreset } from "@/lib/presets";
+import { getSettings, publicSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ style?: string }> }) {
   const { style } = await searchParams;
-  const p = style
-    ? await findUsablePreset(style).catch(() => null)
-    : null;
+  const [p, settings, user, admin] = await Promise.all([
+    style ? findUsablePreset(style).catch(() => null) : null,
+    getSettings(),
+    getCurrentUser(),
+    isAdmin(),
+  ]);
+  const [sub, mode] = p
+    ? await Promise.all([
+        prisma.subCategory.findUnique({ where: { id: p.category }, select: { name: true } }),
+        p.playModeId ? prisma.playMode.findUnique({ where: { id: p.playModeId }, select: { name: true } }) : null,
+      ])
+    : [null, null];
   const initialPreset = p
     ? {
         slug: p.slug,
         name: p.name,
-        categoryLabel: labelOf(PRESET_CATEGORIES, p.category),
+        categoryLabel: sub?.name ?? p.category,
+        modeLabel: mode?.name ?? null,
         description: p.description,
         intensity: p.intensity,
         afterImage: p.afterImage,
@@ -38,7 +51,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </p>
       </section>
       <div id="studio" className="scroll-mt-20">
-        <Studio key={initialPreset?.slug ?? "none"} maxUploadMb={config.maxUploadMb} provider={config.aiProvider} initialPreset={initialPreset} />
+        <Studio key={initialPreset?.slug ?? "none"} settings={publicSettings(settings)}
+          provider={config.aiProvider}
+          initialPreset={initialPreset}
+          loggedIn={!!user?.email}
+          isAdmin={admin}
+        />
       </div>
       <section className="grid gap-4 sm:grid-cols-3">
         {[

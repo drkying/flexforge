@@ -2,10 +2,10 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { config } from "@/lib/config";
-import { INTENSITIES, PRESET_CATEGORIES, labelOf } from "@/lib/options";
+import { INTENSITIES, labelOf } from "@/lib/options";
 import { AdminLogin } from "@/components/AdminLogin";
 import { toggleShowcase, toggleStyle, toggleVisibility, updateStyle } from "./actions";
-import { ASPECT_RATIOS, UPLOAD_HINTS } from "@/lib/presets";
+import { ASPECT_RATIOS, UPLOAD_HINTS, loadPlayModes } from "@/lib/presets";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "风格管理 · FlexForge 肌塑", robots: { index: false } };
@@ -14,16 +14,20 @@ export default async function AdminStylesPage() {
   if (!config.adminPassword) return <p className="text-stone-500">后台未启用：请设置环境变量 ADMIN_PASSWORD。</p>;
   if (!(await isAdmin())) return <AdminLogin />;
 
-  const [styles, showcases] = await Promise.all([
-    prisma.stylePreset.findMany({ orderBy: [{ category: "asc" }, { sortOrder: "asc" }] }),
+  const [styles, showcases, modes] = await Promise.all([
+    prisma.stylePreset.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
     prisma.showcase.findMany({ orderBy: { sortOrder: "asc" }, include: { style: { select: { name: true } } } }),
+    loadPlayModes({ includeDisabled: true }),
   ]);
+  const subLabel = new Map(modes.flatMap((m) => m.subCategories.map((c) => [c.id, `${m.name} / ${c.name}`] as const)));
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-2xl font-bold">风格管理</h1>
         <Link href="/admin" className="text-sm text-brand-600 hover:underline">← 返回任务列表</Link>
+        <Link href="/admin/modes" className="text-sm text-brand-600 hover:underline">玩法与分类</Link>
+        <Link href="/admin/settings" className="text-sm text-brand-600 hover:underline">站点设置</Link>
         <span className="text-sm text-stone-500">共 {styles.length} 个风格，启用 {styles.filter((s) => s.enabled).length} 个</span>
       </div>
 
@@ -40,7 +44,7 @@ export default async function AdminStylesPage() {
                   {s.name} <span className="text-xs font-normal text-stone-400">{s.slug}</span>
                 </div>
                 <div className="text-xs text-stone-500">
-                  {labelOf(PRESET_CATEGORIES, s.category)} · {labelOf(INTENSITIES, s.intensity)} · 排序 {s.sortOrder}
+                  {subLabel.get(s.category) ?? s.category} · {s.mode} · {labelOf(INTENSITIES, s.intensity)} · 排序 {s.sortOrder}
                 </div>
               </div>
               <span className={`rounded-md px-2 py-0.5 text-xs ${s.enabled ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-stone-200 text-stone-600 dark:bg-stone-800"}`}>
@@ -61,9 +65,13 @@ export default async function AdminStylesPage() {
             <form action={updateStyle} className="mt-4 grid gap-3 sm:grid-cols-2">
               <input type="hidden" name="id" value={s.id} />
               <Field label="名称"><input className="input" name="name" defaultValue={s.name} required maxLength={40} /></Field>
-              <Field label="分类">
+              <Field label="玩法 / 子分类">
                 <select className="input" name="category" defaultValue={s.category}>
-                  {PRESET_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  {modes.map((m) => (
+                    <optgroup key={m.id} label={m.name}>
+                      {m.subCategories.map((c) => <option key={c.id} value={c.id}>{m.name} / {c.name}</option>)}
+                    </optgroup>
+                  ))}
                 </select>
               </Field>
               <Field label="默认强度">
@@ -74,7 +82,8 @@ export default async function AdminStylesPage() {
               <Field label="模式">
                 <select className="input" name="mode" defaultValue={s.mode}>
                   <option value="body">body · 身材重塑</option>
-                  <option value="scene">scene · 场景写真（换装换场景）</option>
+                  <option value="scene">scene · 场景写真（写实，换装换场景）</option>
+                  <option value="creative">creative · 创意风格化（玩偶 / 贴纸 / 拼图）</option>
                 </select>
               </Field>
               <Field label="可见性">
