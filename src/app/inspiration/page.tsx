@@ -89,7 +89,7 @@ export default async function InspirationPage({ searchParams }: { searchParams: 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {g.items.map((p) => (
               <article key={p.id} className="card flex flex-col overflow-hidden p-3" data-style={p.slug}>
-                {p.beforeImage && p.afterImage ? (
+                {p.afterImage ? (
                   <CompareSlider before={p.beforeImage} after={p.afterImage} />
                 ) : (
                   <div className="flex aspect-[4/5] items-center justify-center rounded-xl bg-stone-100 text-4xl dark:bg-stone-800">💪</div>
