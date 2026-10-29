@@ -175,16 +175,16 @@ XAI_IMAGE_MODEL=grok-imagine-image
 ### 场景写真模板与“仅管理员可见”
 
 - 风格有两种模式（`StylePreset.mode`）：`body` 为原有的增肌塑形（原位编辑，保留服装/背景）；`scene` 为场景写真（换装换场景，只保留脸部、五官、肤色、发型、年龄和体型）。场景提示词由 `buildScenePrompt` 生成，固定附加“成年人、无裸露、无性暗示、不加真实品牌 Logo/文字”的约束。
-- 每个风格还有 `aspectRatio`（`free` / `1:1` / `3:4` / `4:3`，会传给模型：gpt-image-2 对应 `1024x1024` / `1024x1536` / `1536x1024` / `auto`，xAI 对应 `aspect_ratio`）、`uploadHint`（大头照 / 半身照 / 全身照），以及英文名称和描述 `nameEn` / `descriptionEn`。
+- 每个风格还有 `aspectRatio`（`free` / `1:1` / `3:4` / `4:3` / `2:3` / `3:2` / `4:5` / `5:4` / `9:16` / `16:9`，固定画幅时先把输入裁成该比例，会传给模型：gpt-image-2 对应 `1024x1024` / `1024x1536` / `1536x1024` / `auto`，xAI 对应 `aspect_ratio`）、`uploadHint`（大头照 / 半身照 / 全身照），以及英文名称和描述 `nameEn` / `descriptionEn`。
 - `visibility`：`public` 所有人可见；`admin` 仅在带有管理员登录 Cookie 时出现在 `/inspiration`、`/showcase`、`GET /api/presets`，并显示“🔒 仅管理员可见”角标。非管理员用这些风格提交 `/api/jobs` 会返回 400。可在 `/admin/styles` 一键切换“设为公开 / 设为仅管理员”。
-- 种子数据内置 10 个场景模板（`SCENE_TEMPLATES`，默认 `visibility=admin`），示例图 `public/seed/scene-<slug>-before|after.webp` 使用虚构成年人通过 gpt-image-2 生成。
+- 种子数据目前只有从 myojbk.com 迁入的 50 个预设（`prisma/seed-myojbk.mjs`，默认 `visibility=admin`），示例图在 `public/seed/myojbk-<slug>-after.webp`。原有的 51 个原创预设与 12 个效果展示已于 2026-10-29 删除。
 
 ### 玩法、子分类与创意模板
 
 - `PlayMode`（玩法，一级标签）：`id`、`name`、`nameEn`、`description`、`kind`（`body` 身材重塑 / `creative` 模板驱动）、`enabled`、`order`；`SubCategory`（子分类）挂在玩法下；`StylePreset.playModeId` + `category`（子分类 id）决定风格出现在哪个标签下。
 - `/admin/modes` 可编辑名称、简介、排序（↑ ↓）、启用状态，新增玩法 / 子分类，或把子分类移到其他玩法。停用玩法后其下风格对所有人隐藏且生成接口拒绝；停用子分类只在广场隐藏。
 - `StylePreset.mode` 决定提示词构建方式：`body`（原位编辑身材）、`scene`（写实换装换场景，`buildScenePrompt`）、`creative`（玩偶 / 贴纸 / 拼图等风格化，`buildCreativePrompt`）。后两者都会附加“成年人、无裸露、无性暗示、原创设计、不出现真实品牌与已有角色、只出现指定文字”的约束。
-- 创意模板定义在 `prisma/seed-data.mjs` 的 `CREATIVE_PRESETS`，示例图 `public/seed/creative-<slug>-before|after.webp` 由 gpt-image-2 基于虚构成年人底图生成。
+- 创意模板（mode=creative）同样定义在 `prisma/seed-myojbk.mjs`；玩法与子分类定义在 `prisma/seed-data.mjs`。
 
 ### 站点设置
 

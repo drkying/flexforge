@@ -9,7 +9,6 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
-    "seed:art": "node scripts/gen-seed-art.mjs",
     "build:cf": "prisma generate && opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "npm run build:cf && npm run db:migrate:remote && opennextjs-cloudflare deploy",
