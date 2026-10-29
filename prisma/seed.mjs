@@ -2,6 +2,7 @@
 // 用法：node prisma/seed.mjs（Docker 容器启动时会在迁移后自动执行）
 import { PrismaClient } from "@prisma/client";
 import { PLAY_MODES, SUB_CATEGORIES } from "./seed-data.mjs";
+import { CHENLUHAOS_PRESETS, CHENLUHAOS_VISIBILITY } from "./seed-chenluhaos.mjs";
 import { MYOJBK_PRESETS, MYOJBK_SUB_CATEGORIES, MYOJBK_PROMPT_PLACEHOLDER, MYOJBK_VISIBILITY } from "./seed-myojbk.mjs";
 
 const prisma = new PrismaClient();
@@ -48,6 +49,32 @@ async function main() {
         uploadHint: t.uploadHint,
         afterImage: `/seed/${t.slug}-after.webp`,
         sortOrder: 3000 + (i + 1) * 10,
+      },
+    });
+    createdStyles++;
+  }
+
+  // 参考 @chenluhaos 风格新增的预设（幂等；仅管理员可见；示例图为用户参考照的生成结果）
+  for (const [i, t] of CHENLUHAOS_PRESETS.entries()) {
+    const exists = await prisma.stylePreset.findUnique({ where: { slug: t.slug }, select: { id: true } });
+    if (exists) continue;
+    await prisma.stylePreset.create({
+      data: {
+        slug: t.slug,
+        name: t.name,
+        nameEn: t.nameEn,
+        category: t.category,
+        playModeId: t.modeId,
+        description: t.description,
+        descriptionEn: t.descriptionEn,
+        promptFragment: t.promptFragment,
+        mode: t.mode,
+        visibility: CHENLUHAOS_VISIBILITY,
+        aspectRatio: t.aspectRatio,
+        uploadHint: t.uploadHint,
+        beforeImage: `/seed/${t.slug}-before.webp`,
+        afterImage: `/seed/${t.slug}-after.webp`,
+        sortOrder: 4000 + (i + 1) * 10,
       },
     });
     createdStyles++;
