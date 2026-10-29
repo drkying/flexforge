@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { fitInside, imageInfo, transformImage } from "./image";
+import { parseAspect } from "./aspect";
+import { cropToAspect, fitInside, imageInfo, transformImage } from "./image";
 import { prisma } from "./db";
 import { storage } from "./storage";
 import { getProvider } from "./providers";
@@ -38,22 +39,38 @@ export async function runJob(jobId: string) {
     const input = await storage().get(job.inputKey);
     if (!input) throw new Error("找不到原图");
     const provider = getProvider(job.provider);
+    // 固定画幅：输入与目标比例不同时，模型会把人物拉伸变形，所以先把输入裁成目标比例再发送
+    const target = parseAspect(job.aspectRatio);
+    let sendImage: Buffer = input;
+    let sendW = job.width ?? 0;
+    let sendH = job.height ?? 0;
+    if (target && sendW && sendH) {
+      const c = await cropToAspect(input, target, { width: sendW, height: sendH });
+      sendImage = c.image;
+      sendW = c.width;
+      sendH = c.height;
+    }
     const result = await provider.edit({
-      image: input,
-      width: job.width ?? 0,
-      height: job.height ?? 0,
+      image: sendImage,
+      width: sendW,
+      height: sendH,
       prompt: job.prompt,
       aspectRatio: job.aspectRatio,
       quality: job.quality === "hd" ? "hd" : "standard",
     });
     // 统一输出尺寸与原图一致，方便前后对比
     let out = result.image;
-    // 场景模板指定了画幅时保留模型输出的比例（仅限制最长边）
-    const fixedAspect = job.aspectRatio && job.aspectRatio !== "free";
-    if (fixedAspect) {
+    // 固定画幅时保留模型输出的比例（仅限制最长边）
+    if (target) {
       out = await fitInside(result.image, 2048, "png");
     } else if (job.width && job.height) {
-      out = await transformImage(result.image, { width: job.width, height: job.height, fit: "cover" }, "png");
+      // 跟随原图：模型输出比例与原图接近（±3%）时才缩放裁回原图尺寸；
+      // 否则只限制最长边，避免强行 cover 造成严重裁切
+      const o = await imageInfo(result.image);
+      const same = o.width > 0 && o.height > 0 && Math.abs(o.width / o.height / (job.width / job.height) - 1) < 0.03;
+      out = same
+        ? await transformImage(result.image, { width: job.width, height: job.height, fit: "cover" }, "png")
+        : await fitInside(result.image, 2048, "png");
     }
     const outputKey = newKey(job.userId, "output");
     await storage().put(outputKey, out, "image/png");

@@ -2,8 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { isAdmin } from "./admin";
 
-export const ASPECT_RATIOS = ["free", "1:1", "3:4", "4:3"] as const;
-export type AspectRatio = (typeof ASPECT_RATIOS)[number];
+export { ASPECT_RATIOS, type AspectRatio } from "./aspect";
 export const UPLOAD_HINTS = ["大头照", "半身照", "全身照"] as const;
 /** 提示词构建方式 */
 export const PRESET_MODES = ["body", "scene", "creative"] as const;

@@ -1,3 +1,4 @@
+import { orientation } from "../aspect";
 import { fitInside } from "../image";
 import type { EditInput, ImageEditProvider } from "./types";
 
@@ -32,9 +33,10 @@ export class OpenAIProvider implements ImageEditProvider {
 
   /** gpt-image 系列支持的尺寸：1024x1024 / 1024x1536 / 1536x1024 / auto */
   private sizeFor(ar?: string | null) {
-    if (ar === "1:1") return "1024x1024";
-    if (ar === "3:4") return "1024x1536";
-    if (ar === "4:3") return "1536x1024";
+    const o = orientation(ar);
+    if (o === "square") return "1024x1024";
+    if (o === "vertical") return "1024x1536";
+    if (o === "horizontal") return "1536x1024";
     return this.size;
   }
 

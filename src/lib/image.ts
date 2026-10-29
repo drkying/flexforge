@@ -34,6 +34,7 @@ export interface TransformOpts {
   contrast?: number;
   saturation?: number;
   sharpen?: number;
+  gravity?: unknown;
   /** 透明区域的底色（输出 JPEG 时使用） */
   background?: string;
 }
@@ -54,6 +55,36 @@ export async function transformImage(
 /** 限制最长边（不放大），输出指定格式 */
 export function fitInside(buf: Uint8Array, maxEdge: number, format: ImageFormat = "png", quality?: number) {
   return transformImage(buf, { width: maxEdge, height: maxEdge, fit: "scale-down", ...(format === "jpeg" ? { background: "#ffffff" } : {}) }, format, quality);
+}
+
+/**
+ * 把图片裁成目标比例（宽/高）。不同比例的输入配合 aspect_ratio 发给模型会让人物被拉伸变形，
+ * 所以固定画幅时先裁好再发送。裁切保持原分辨率（只裁掉多余的一边），
+ * 优先 gravity "face"（人像不被切掉），不支持时依次回退到偏上居中、普通居中。
+ */
+export async function cropToAspect(buf: Uint8Array, targetRatio: number, cur: { width: number; height: number }) {
+  const ratio = cur.width / cur.height;
+  if (Math.abs(ratio / targetRatio - 1) < 0.01) return { image: Buffer.from(buf), width: cur.width, height: cur.height, cropped: false };
+  let width = cur.width;
+  let height = cur.height;
+  if (ratio > targetRatio) width = Math.max(1, Math.round(cur.height * targetRatio));
+  else height = Math.max(1, Math.round(cur.width / targetRatio));
+  const attempts: (TransformOpts & { gravity?: unknown })[] = [
+    { width, height, fit: "cover", gravity: "face" },
+    { width, height, fit: "cover", gravity: { x: 0.5, y: 0.35 } },
+    { width, height, fit: "cover" },
+  ];
+  let lastErr: unknown;
+  for (const opts of attempts) {
+    try {
+      const image = await transformImage(buf, opts, "png");
+      const info = await imageInfo(image);
+      return { image, width: info.width || width, height: info.height || height, cropped: true };
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
 }
 
 export { MIME as IMAGE_MIME };

@@ -1,3 +1,4 @@
+import { orientation } from "./aspect";
 import type { Intensity, Style } from "./options";
 
 const INTENSITY_TEXT: Record<Intensity, string> = {
@@ -49,12 +50,13 @@ export function buildPrompt(opts: {
  */
 export function buildScenePrompt(opts: { fragment: string; aspectRatio?: string | null; allowBrands?: boolean }) {
   const fragment = opts.fragment.trim().replace(/[.。]+$/, "");
+  const o = orientation(opts.aspectRatio);
   const framing =
-    opts.aspectRatio === "1:1"
+    o === "square"
       ? "square composition"
-      : opts.aspectRatio === "3:4"
+      : o === "vertical"
         ? "vertical portrait composition"
-        : opts.aspectRatio === "4:3"
+        : o === "horizontal"
           ? "horizontal landscape composition"
           : "a natural composition";
   return [
@@ -74,8 +76,7 @@ export function buildScenePrompt(opts: { fragment: string; aspectRatio?: string 
  */
 export function buildCreativePrompt(opts: { fragment: string; aspectRatio?: string | null; allowBrands?: boolean }) {
   const fragment = opts.fragment.trim().replace(/[.。]+$/, "");
-  const framing =
-    opts.aspectRatio === "1:1" ? "square" : opts.aspectRatio === "3:4" ? "vertical" : opts.aspectRatio === "4:3" ? "horizontal" : "natural";
+  const framing = orientation(opts.aspectRatio) ?? "natural";
   return [
     "Using the person in the input image as the reference, create a new image:",
     `${fragment}.`,
