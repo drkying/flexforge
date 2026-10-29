@@ -2,6 +2,7 @@
 // 用法：node prisma/seed.mjs（Docker 容器启动时会在迁移后自动执行）
 import { PrismaClient } from "@prisma/client";
 import { STYLES, SHOWCASES, SCENE_TEMPLATES, PLAY_MODES, SUB_CATEGORIES, CREATIVE_PRESETS } from "./seed-data.mjs";
+import { MYOJBK_PRESETS, MYOJBK_SUB_CATEGORIES, MYOJBK_PROMPT_PLACEHOLDER, MYOJBK_VISIBILITY } from "./seed-myojbk.mjs";
 
 const prisma = new PrismaClient();
 
@@ -14,6 +15,13 @@ async function main() {
     createdModes++;
   }
   for (const c of SUB_CATEGORIES) {
+    if (await prisma.subCategory.findUnique({ where: { id: c.id }, select: { id: true } })) continue;
+    await prisma.subCategory.create({ data: c });
+    createdModes++;
+  }
+
+  // 从 myojbk.com 迁入的子分类（只创建缺失项）
+  for (const c of MYOJBK_SUB_CATEGORIES) {
     if (await prisma.subCategory.findUnique({ where: { id: c.id }, select: { id: true } })) continue;
     await prisma.subCategory.create({ data: c });
     createdModes++;
@@ -85,6 +93,31 @@ async function main() {
         beforeImage: `/seed/creative-${t.slug}-before.webp`,
         afterImage: `/seed/creative-${t.slug}-after.webp`,
         sortOrder: 2000 + (i + 1) * 10,
+      },
+    });
+    createdStyles++;
+  }
+
+  // 从 myojbk.com 迁入的预设（幂等：已有 slug 不覆盖；提示词为占位，默认仅管理员可见）
+  for (const [i, t] of MYOJBK_PRESETS.entries()) {
+    const exists = await prisma.stylePreset.findUnique({ where: { slug: t.slug }, select: { id: true } });
+    if (exists) continue;
+    await prisma.stylePreset.create({
+      data: {
+        slug: t.slug,
+        name: t.name,
+        nameEn: t.nameEn,
+        category: t.category,
+        playModeId: t.modeId,
+        description: t.description,
+        descriptionEn: t.descriptionEn,
+        promptFragment: MYOJBK_PROMPT_PLACEHOLDER,
+        mode: t.mode,
+        visibility: MYOJBK_VISIBILITY,
+        aspectRatio: t.aspectRatio,
+        uploadHint: t.uploadHint,
+        afterImage: `/seed/${t.slug}-after.webp`,
+        sortOrder: 3000 + (i + 1) * 10,
       },
     });
     createdStyles++;
