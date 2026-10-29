@@ -4,6 +4,8 @@ import { cropToAspect, fitInside, imageInfo, transformImage } from "./image";
 import { prisma } from "./db";
 import { storage } from "./storage";
 import { getProvider } from "./providers";
+import { editWithModel } from "./providers/gateway";
+import { defaultModelId, modelLabel } from "./models";
 
 const MAX_EDGE = 2048;
 
@@ -38,7 +40,6 @@ export async function runJob(jobId: string) {
   try {
     const input = await storage().get(job.inputKey);
     if (!input) throw new Error("找不到原图");
-    const provider = getProvider(job.provider);
     // 固定画幅：输入与目标比例不同时，模型会把人物拉伸变形，所以先把输入裁成目标比例再发送
     const target = parseAspect(job.aspectRatio);
     let sendImage: Buffer = input;
@@ -50,14 +51,19 @@ export async function runJob(jobId: string) {
       sendW = c.width;
       sendH = c.height;
     }
-    const result = await provider.edit({
+    const editInput = {
       image: sendImage,
       width: sendW,
       height: sendH,
       prompt: job.prompt,
       aspectRatio: job.aspectRatio,
-      quality: job.quality === "hd" ? "hd" : "standard",
-    });
+      quality: (job.quality === "hd" ? "hd" : "standard") as "hd" | "standard",
+    };
+    // xai 网关（cliproxy）按任务记录的模型调用（管理员可多选模型）；mock / openai / replicate 沿用原 provider
+    const result =
+      job.provider === "xai" || job.provider === "grok"
+        ? await editWithModel(job.model || defaultModelId(), editInput)
+        : await getProvider(job.provider).edit(editInput);
     // 统一输出尺寸与原图一致，方便前后对比
     let out = result.image;
     // 固定画幅时保留模型输出的比例（仅限制最长边）
@@ -96,9 +102,13 @@ export async function runJob(jobId: string) {
 }
 
 /** waitUntil 被平台中断（或 Worker 被回收）会留下永远处于处理中的任务：超时后标记失败并退回积分。 */
-const STALE_MS = 10 * 60 * 1000;
+/** 排队中 10 分钟；处理中只给 AI 调用上限（240s）加一点余量，超过就说明执行它的请求已经被平台终止。 */
+const STALE_QUEUED_MS = 10 * 60 * 1000;
+const STALE_PROCESSING_MS = 5 * 60 * 1000;
 export async function failIfStale<T extends { id: string; status: string; updatedAt: Date; userId: string; creditsCharged: number }>(job: T): Promise<T> {
-  if ((job.status !== "QUEUED" && job.status !== "PROCESSING") || Date.now() - job.updatedAt.getTime() < STALE_MS) return job;
+  if (job.status !== "QUEUED" && job.status !== "PROCESSING") return job;
+  const limit = job.status === "PROCESSING" ? STALE_PROCESSING_MS : STALE_QUEUED_MS;
+  if (Date.now() - job.updatedAt.getTime() < limit) return job;
   const { count } = await prisma.job.updateMany({
     where: { id: job.id, status: job.status as "QUEUED" | "PROCESSING" },
     data: { status: "FAILED", error: "生成超时（后台任务被中断），请重试" },
@@ -119,6 +129,8 @@ export function publicJob(job: {
   quality?: string;
   creditsCharged?: number;
   provider: string;
+  model?: string | null;
+  batchId?: string | null;
   error: string | null;
   outputKey: string | null;
   inputKey: string;
@@ -137,6 +149,9 @@ export function publicJob(job: {
     quality: job.quality ?? "standard",
     creditsCharged: job.creditsCharged ?? 0,
     provider: job.provider,
+    model: job.model ?? null,
+    modelLabel: modelLabel(job.model),
+    batchId: job.batchId ?? null,
     error: job.error,
     width: job.width,
     height: job.height,
@@ -148,3 +163,16 @@ export function publicJob(job: {
 }
 
 export type PublicJob = ReturnType<typeof publicJob>;
+
+/** 队列 consumer / 路由层的兜底：执行出现意外（含 runJob 本身抛错）时把仍在处理中的任务标记为失败并退回积分。 */
+export async function markJobFailed(jobId: string, reason: string) {
+  const job = await prisma.job.findUnique({ where: { id: jobId } });
+  if (!job || (job.status !== "QUEUED" && job.status !== "PROCESSING")) return;
+  const { count } = await prisma.job.updateMany({
+    where: { id: jobId, status: { in: ["QUEUED", "PROCESSING"] } },
+    data: { status: "FAILED", error: reason.slice(0, 500) },
+  });
+  if (count > 0 && job.creditsCharged > 0) {
+    await prisma.user.update({ where: { id: job.userId }, data: { credits: { increment: job.creditsCharged } } }).catch(() => {});
+  }
+}

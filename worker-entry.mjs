@@ -26,16 +26,35 @@ export default {
         msg.ack();
         continue;
       }
+      const token = await queueToken(env.SESSION_SECRET, jobId);
+      const call = (payload) =>
+        openNext.fetch(
+          new Request("https://flex.drkying.com/api/internal/run-job", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-ff-queue-token": token },
+            body: JSON.stringify(payload),
+          }),
+          env,
+          ctx,
+        );
+      let reason = "";
       try {
-        const req = new Request("https://flex.drkying.com/api/internal/run-job", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-ff-queue-token": await queueToken(env.SESSION_SECRET, jobId) },
-          body: JSON.stringify({ jobId }),
-        });
-        const res = await openNext.fetch(req, env, ctx);
-        if (!res.ok) console.error("[queue] run-job 返回", res.status, (await res.text()).slice(0, 200));
+        const res = await call({ jobId });
+        if (!res.ok) {
+          reason = `后台执行器返回 ${res.status}`;
+          console.error("[queue] run-job 返回", res.status, (await res.text()).slice(0, 200));
+        }
       } catch (e) {
+        reason = `后台执行器异常：${e instanceof Error ? e.message : e}`;
         console.error("[queue] run-job 失败", jobId, e);
+      }
+      // run-job 没能正常跑完：立刻把任务标记为失败（并退回积分），而不是等超时兜底
+      if (reason) {
+        try {
+          await call({ jobId, fail: reason });
+        } catch (e) {
+          console.error("[queue] 标记失败也失败", jobId, e);
+        }
       }
       // runJob 自己会把失败写进数据库；不重试，避免重复调用 AI 与重复扣费
       msg.ack();

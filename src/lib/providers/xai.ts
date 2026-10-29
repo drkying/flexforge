@@ -29,14 +29,15 @@ export class XAIProvider implements ImageEditProvider {
   readonly name = "xai";
   private apiKey = process.env.XAI_API_KEY || "";
   private baseUrl = (process.env.XAI_BASE_URL || "https://api.x.ai/v1").replace(/\/+$/, "");
-  private model = process.env.XAI_IMAGE_MODEL || "grok-imagine-image";
+  private model: string;
   private responseFormat = process.env.XAI_RESPONSE_FORMAT ?? "b64_json";
   /** 发送前把输入图压缩为 JPEG 并限制最长边（2048px 约 0.5MB；xAI 接口请求体上限约 10MB） */
   private maxEdge = Number(process.env.XAI_INPUT_MAX_EDGE || 2048);
   /** 输出分辨率：1k / 2k，留空则不传（由接口决定，通常为 1k） */
   private resolution = process.env.XAI_RESOLUTION ?? "2k";
 
-  constructor() {
+  constructor(model?: string) {
+    this.model = model || process.env.XAI_IMAGE_MODEL || "grok-imagine-image";
     if (!this.apiKey) throw new Error("AI_PROVIDER=xai 需要设置 XAI_API_KEY");
   }
 

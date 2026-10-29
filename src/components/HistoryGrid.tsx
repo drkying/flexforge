@@ -62,7 +62,9 @@ export function HistoryGrid() {
               </div>
               <div className="text-xs text-stone-500">
                 {new Date(j.createdAt).toLocaleString("zh-CN")} · {STATUS[j.status] ?? j.status}
+                {j.durationMs ? ` · ${(j.durationMs / 1000).toFixed(1)}s` : ""}
               </div>
+              {j.model && <div className="text-xs text-brand-700 dark:text-brand-400" data-job-model={j.model}>模型：{j.modelLabel ?? j.model}</div>}
             </div>
             <div className="flex gap-2">
               {j.outputUrl && (

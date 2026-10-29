@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/session";
 import { findUsablePreset } from "@/lib/presets";
+import { defaultModelId, listModels } from "@/lib/models";
 import { getSettings, publicSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           initialPreset={initialPreset}
           loggedIn={!!user?.email}
           isAdmin={admin}
+          models={admin ? listModels().map(({ id, label, kind, note }) => ({ id, label, kind, note })) : []}
+          defaultModel={admin ? defaultModelId() : ""}
         />
       </div>
       <section className="grid gap-4 sm:grid-cols-3">

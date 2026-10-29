@@ -32,6 +32,8 @@
     "XAI_RESPONSE_FORMAT": "b64_json",
     "XAI_RESOLUTION": "2k",
     "COOKIE_SECURE": "true",
+    // 管理员可多选的图像模型清单（JSON）。kind：xai / openai / gemini（决定调用 cliproxy 的方式）；改清单后重新部署即可
+    "IMAGE_MODELS": "[{\"id\": \"grok-imagine-image\", \"label\": \"Grok Imagine（默认）\", \"kind\": \"xai\", \"note\": \"当前生产模型，约 15–20s\"}, {\"id\": \"grok-imagine-image-quality\", \"label\": \"Grok Imagine Quality\", \"kind\": \"xai\"}, {\"id\": \"grok-imagine-image-2.0\", \"label\": \"Grok Imagine 2.0\", \"kind\": \"xai\", \"note\": \"较慢\"}, {\"id\": \"gpt-image-2\", \"label\": \"GPT Image 2\", \"kind\": \"openai\"}, {\"id\": \"gpt-image-2.5\", \"label\": \"GPT Image 2.5\", \"kind\": \"openai\", \"note\": \"较慢\"}, {\"id\": \"gpt-image-2.5-flare\", \"label\": \"GPT Image 2.5 Flare\", \"kind\": \"openai\", \"note\": \"较慢\"}, {\"id\": \"gpt-image-2.5-sunburst\", \"label\": \"GPT Image 2.5 Sunburst\", \"kind\": \"openai\", \"note\": \"较慢，高并发时网关可能 524 超时\"}, {\"id\": \"gpt-image-1.5\", \"label\": \"GPT Image 1.5\", \"kind\": \"openai\"}, {\"id\": \"gemini-3.1-flash-image\", \"label\": \"Gemini 3.1 Flash Image\", \"kind\": \"gemini\", \"imageSize\": \"2K\"}, {\"id\": \"gemini-3-pro-image\", \"label\": \"Gemini 3 Pro Image\", \"kind\": \"gemini\"}, {\"id\": \"gemini-2.5-flash-image\", \"label\": \"Gemini 2.5 Flash Image\", \"kind\": \"gemini\", \"note\": \"不支持固定比例\"}]",
     "NEXT_PUBLIC_APP_NAME": "FlexForge 肌塑"
   }
   // 机密（wrangler secret put）：SESSION_SECRET、ADMIN_PASSWORD；
