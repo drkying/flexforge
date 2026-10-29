@@ -279,3 +279,29 @@ docker run --rm -v <项目名>_uploads:/data -v "$PWD":/backup alpine tar czf /b
 ## License
 
 MIT
+
+## 部署到 Cloudflare Workers（本分支 `cloudflare-workers`）
+
+本分支把应用改造为运行在 Cloudflare Workers 上（`@opennextjs/cloudflare`），原 Docker / Postgres / 本地磁盘方案不再适用：
+
+| 能力 | Workers 方案 |
+| --- | --- |
+| 数据库 | Cloudflare D1（Prisma sqlite + `@prisma/adapter-d1`，绑定名 `DB`），迁移见 `migrations/` |
+| 图片存储 | R2（绑定 `BUCKET`） |
+| 图片处理 | Images binding（`IMAGES`，替代 sharp；本地预览为低保真实现） |
+| 后台生成 | `ctx.waitUntil`，超过 10 分钟仍未完成的任务在轮询时标记失败并退回积分 |
+| 静态资源 | `public/seed` → Workers Assets（`ASSETS`） |
+
+常用命令（需要 Node 22+ 才能运行 wrangler）：
+
+```bash
+cp .dev.vars.example .dev.vars        # 本地密钥
+npm run db:migrate:local && npm run db:seed:local
+npm run preview                       # 构建并用 wrangler 本地预览
+npm run seed:sql                      # 修改 prisma/seed*.mjs 后重新生成 migrations-seed/seed.sql
+npm run db:migrate:remote && npm run db:seed:remote
+wrangler secret put SESSION_SECRET && wrangler secret put ADMIN_PASSWORD
+npm run deploy                        # 构建 + 迁移 + 部署（域名见 wrangler.jsonc routes）
+```
+
+`seed.sql` 全部是 `INSERT OR IGNORE`，可重复执行，不会覆盖后台已改的数据。

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import sharp from "sharp";
+import { fitInside, imageInfo, transformImage } from "./image";
 import { prisma } from "./db";
 import { storage } from "./storage";
 import { getProvider } from "./providers";
@@ -8,18 +8,16 @@ const MAX_EDGE = 2048;
 
 /** 校验并规范化上传的图片：按 EXIF 转正、限制最长边、去除元数据、统一为 PNG。 */
 export async function normalizeUpload(buf: Buffer) {
-  const meta = await sharp(buf, { failOn: "error" }).metadata();
+  const meta = await imageInfo(buf);
   if (!meta.format || !["jpeg", "png", "webp"].includes(meta.format)) {
     throw new Error("仅支持 JPG / PNG / WebP 图片");
   }
   if (!meta.width || !meta.height || meta.width < 256 || meta.height < 256) {
     throw new Error("图片尺寸太小，至少需要 256×256 像素");
   }
-  const { data, info } = await sharp(buf)
-    .rotate()
-    .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: "inside", withoutEnlargement: true })
-    .png()
-    .toBuffer({ resolveWithObject: true });
+  // Images binding 会按 EXIF 方向转正、去除元数据；限制最长边并统一为 PNG
+  const data = await fitInside(buf, MAX_EDGE, "png");
+  const info = await imageInfo(data);
   return { image: data, width: info.width, height: info.height };
 }
 
@@ -29,7 +27,7 @@ export function newKey(userId: string, kind: "input" | "output", ext = "png") {
   return `${kind}/${day}/${userId}/${crypto.randomUUID()}.${ext}`;
 }
 
-/** 后台执行一次生成任务（在当前 Node 进程内异步运行）。 */
+/** 执行一次生成任务（由路由通过 ctx.waitUntil 放到后台运行）。 */
 export async function runJob(jobId: string) {
   const started = Date.now();
   const job = await prisma.job.update({ where: { id: jobId }, data: { status: "PROCESSING" } });
@@ -50,15 +48,9 @@ export async function runJob(jobId: string) {
     // 场景模板指定了画幅时保留模型输出的比例（仅限制最长边）
     const fixedAspect = job.aspectRatio && job.aspectRatio !== "free";
     if (fixedAspect) {
-      out = await sharp(result.image)
-        .resize({ width: 2048, height: 2048, fit: "inside", withoutEnlargement: true })
-        .png()
-        .toBuffer();
+      out = await fitInside(result.image, 2048, "png");
     } else if (job.width && job.height) {
-      out = await sharp(result.image)
-        .resize(job.width, job.height, { fit: "cover", position: "centre" })
-        .png()
-        .toBuffer();
+      out = await transformImage(result.image, { width: job.width, height: job.height, fit: "cover" }, "png");
     }
     const outputKey = newKey(job.userId, "output");
     await storage().put(outputKey, out, "image/png");
@@ -81,6 +73,20 @@ export async function runJob(jobId: string) {
       await prisma.user.update({ where: { id: job.userId }, data: { credits: { increment: job.creditsCharged } } }).catch(() => {});
     }
   }
+}
+
+/** waitUntil 被平台中断（或 Worker 被回收）会留下永远处于处理中的任务：超时后标记失败并退回积分。 */
+const STALE_MS = 10 * 60 * 1000;
+export async function failIfStale<T extends { id: string; status: string; updatedAt: Date; userId: string; creditsCharged: number }>(job: T): Promise<T> {
+  if ((job.status !== "QUEUED" && job.status !== "PROCESSING") || Date.now() - job.updatedAt.getTime() < STALE_MS) return job;
+  const { count } = await prisma.job.updateMany({
+    where: { id: job.id, status: job.status as "QUEUED" | "PROCESSING" },
+    data: { status: "FAILED", error: "生成超时（后台任务被中断），请重试" },
+  });
+  if (count > 0 && job.creditsCharged > 0) {
+    await prisma.user.update({ where: { id: job.userId }, data: { credits: { increment: job.creditsCharged } } }).catch(() => {});
+  }
+  return { ...job, status: "FAILED", error: "生成超时（后台任务被中断），请重试" };
 }
 
 export function publicJob(job: {

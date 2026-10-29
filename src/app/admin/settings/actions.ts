@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import sharp from "sharp";
+import { fitInside } from "@/lib/image";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { storage } from "@/lib/storage";
@@ -43,11 +43,7 @@ export async function saveSiteSettings(formData: FormData) {
     patch.promoQrVersion = 0;
   } else if (qr instanceof File && qr.size > 0) {
     if (qr.size > 4 * 1024 * 1024) throw new Error("二维码图片不能超过 4MB");
-    const png = await sharp(Buffer.from(await qr.arrayBuffer()))
-      .rotate()
-      .resize({ width: 512, height: 512, fit: "inside", withoutEnlargement: true })
-      .png()
-      .toBuffer();
+    const png = await fitInside(Buffer.from(await qr.arrayBuffer()), 512, "png");
     await storage().put(PROMO_QR_KEY, png, "image/png");
     patch.promoQrVersion = Math.max(1, (await getSettings()).promoQrVersion + 1);
   }

@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flexforge",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "routes": [{ "pattern": "flex.drkying.com", "custom_domain": true }],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "flexforge-db",
+      "database_id": "687fafc8-5553-4259-aa52-487c130d751f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "flexforge-uploads" }],
+  "images": { "binding": "IMAGES" },
+  "vars": {
+    "AI_PROVIDER": "mock",
+    "COOKIE_SECURE": "true",
+    "NEXT_PUBLIC_APP_NAME": "FlexForge 肌塑"
+  }
+  // 机密（wrangler secret put）：SESSION_SECRET、ADMIN_PASSWORD；
+  // 接入真实 AI 时再加 OPENAI_API_KEY / XAI_API_KEY / REPLICATE_API_TOKEN，并把 AI_PROVIDER 改掉。
+  // 本地预览用 .dev.vars（已 gitignore），见 .dev.vars.example。
+}

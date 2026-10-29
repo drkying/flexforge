@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import { fitInside } from "../image";
 import type { EditInput, ImageEditProvider } from "./types";
 
 /** 根据文件头识别图片类型 */
@@ -40,11 +40,7 @@ export class OpenAIProvider implements ImageEditProvider {
 
   async edit({ image, prompt, aspectRatio, quality }: EditInput) {
     const timeoutMs = Number(process.env.AI_TIMEOUT_MS ?? 240_000);
-    const input = await sharp(image)
-      .resize({ width: this.maxEdge, height: this.maxEdge, fit: "inside", withoutEnlargement: true })
-      .flatten({ background: "#ffffff" })
-      .jpeg({ quality: 90, mozjpeg: true })
-      .toBuffer();
+    const input = await fitInside(image, this.maxEdge, "jpeg", 90);
 
     const form = new FormData();
     form.append("model", this.model);

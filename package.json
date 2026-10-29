@@ -6,39 +6,46 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
-    "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio",
     "postinstall": "prisma generate",
-    "db:seed": "node prisma/seed.mjs",
-    "seed:art": "node scripts/gen-seed-art.mjs"
+    "seed:art": "node scripts/gen-seed-art.mjs",
+    "build:cf": "prisma generate && opennextjs-cloudflare build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "npm run build:cf && npm run db:migrate:remote && opennextjs-cloudflare deploy",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "seed:sql": "node scripts/gen-seed-sql.mjs",
+    "db:seed:local": "wrangler d1 execute DB --local --file migrations-seed/seed.sql",
+    "db:seed:remote": "wrangler d1 execute DB --remote --file migrations-seed/seed.sql",
+    "db:seed": "node prisma/seed.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.700.0",
+    "@opennextjs/cloudflare": "^1.20.14",
+    "@prisma/adapter-d1": "^6.19.3",
     "@prisma/client": "6.19.3",
     "bcryptjs": "^3.0.2",
     "next": "15.5.28",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "sharp": "^0.34.3",
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261029.1",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^20.17.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "prisma": "6.19.3",
+    "sharp": "^0.34.3",
     "tailwindcss": "^4.1.0",
-    "typescript": "^5.6.0"
-  },
-  "engines": {
-    "node": ">=20"
+    "typescript": "^5.6.0",
+    "wrangler": "^4.155.0"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

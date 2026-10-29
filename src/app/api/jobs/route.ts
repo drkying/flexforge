@@ -9,6 +9,7 @@ import { storage } from "@/lib/storage";
 import { buildPrompt, buildPresetPrompt } from "@/lib/prompt";
 import { findUsablePreset } from "@/lib/presets";
 import { INTENSITY_IDS, STYLE_IDS } from "@/lib/options";
+import { runInBackground } from "@/lib/cf";
 import { newKey, normalizeUpload, publicJob, runJob } from "@/lib/jobs";
 
 export const runtime = "nodejs";
@@ -142,8 +143,8 @@ export async function POST(req: Request) {
     },
   });
 
-  // 不阻塞请求：在后台执行，前端轮询任务状态
-  void runJob(job.id);
+  // 不阻塞请求：用 ctx.waitUntil 在响应返回后继续执行，前端轮询任务状态
+  runInBackground(runJob(job.id));
 
   return NextResponse.json({ job: publicJob(job) }, { status: 202 });
 }
