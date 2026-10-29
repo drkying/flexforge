@@ -22,3 +22,8 @@ export function safeEqual(a: string, b: string): boolean {
   const hb = crypto.createHash("sha256").update(b).digest();
   return crypto.timingSafeEqual(ha, hb);
 }
+
+/** 队列 consumer → /api/internal/run-job 的内部令牌：HMAC-SHA256(SESSION_SECRET, "runjob:<jobId>")，base64url */
+export function queueToken(jobId: string): string {
+  return crypto.createHmac("sha256", getSessionSecret()).update(`runjob:${jobId}`).digest("base64url");
+}

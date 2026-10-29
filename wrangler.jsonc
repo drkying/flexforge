@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "flexforge",
-  "main": ".open-next/worker.js",
+  "main": "worker-entry.mjs",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -20,12 +20,22 @@
   ],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "flexforge-uploads" }],
   "images": { "binding": "IMAGES" },
+  // 生成任务队列：producer 在 POST /api/jobs 里投递，consumer（worker-entry.mjs）执行 runJob
+  "queues": {
+    "producers": [{ "binding": "JOBS_QUEUE", "queue": "flexforge-jobs" }],
+    "consumers": [{ "queue": "flexforge-jobs", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 0, "max_concurrency": 5 }]
+  },
   "vars": {
-    "AI_PROVIDER": "mock",
+    "AI_PROVIDER": "xai",
+    "XAI_BASE_URL": "https://cliproxy.drkying.com/v1",
+    "XAI_IMAGE_MODEL": "grok-imagine-image",
+    "XAI_RESPONSE_FORMAT": "b64_json",
+    "XAI_RESOLUTION": "2k",
     "COOKIE_SECURE": "true",
     "NEXT_PUBLIC_APP_NAME": "FlexForge 肌塑"
   }
   // 机密（wrangler secret put）：SESSION_SECRET、ADMIN_PASSWORD；
-  // 接入真实 AI 时再加 OPENAI_API_KEY / XAI_API_KEY / REPLICATE_API_TOKEN，并把 AI_PROVIDER 改掉。
+  // XAI_API_KEY（cliproxy 网关密钥）也是 secret：wrangler secret put XAI_API_KEY。
+  // 本地预览默认用 .dev.vars 里的 AI_PROVIDER=mock 覆盖。
   // 本地预览用 .dev.vars（已 gitignore），见 .dev.vars.example。
 }

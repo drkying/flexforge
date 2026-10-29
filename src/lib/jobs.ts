@@ -30,7 +30,10 @@ export function newKey(userId: string, kind: "input" | "output", ext = "png") {
 /** 执行一次生成任务（由路由通过 ctx.waitUntil 放到后台运行）。 */
 export async function runJob(jobId: string) {
   const started = Date.now();
-  const job = await prisma.job.update({ where: { id: jobId }, data: { status: "PROCESSING" } });
+  // 只处理排队中的任务（队列重复投递 / 重试时不会重复调用 AI）
+  const claimed = await prisma.job.updateMany({ where: { id: jobId, status: "QUEUED" }, data: { status: "PROCESSING" } });
+  if (claimed.count === 0) return;
+  const job = await prisma.job.findUniqueOrThrow({ where: { id: jobId } });
   try {
     const input = await storage().get(job.inputKey);
     if (!input) throw new Error("找不到原图");

@@ -289,7 +289,9 @@ MIT
 | 数据库 | Cloudflare D1（Prisma sqlite + `@prisma/adapter-d1`，绑定名 `DB`），迁移见 `migrations/` |
 | 图片存储 | R2（绑定 `BUCKET`） |
 | 图片处理 | Images binding（`IMAGES`，替代 sharp；本地预览为低保真实现） |
-| 后台生成 | `ctx.waitUntil`，超过 10 分钟仍未完成的任务在轮询时标记失败并退回积分 |
+| 后台生成 | Cloudflare Queues（`JOBS_QUEUE` → `flexforge-jobs`，consumer 在 `worker-entry.mjs`，经内部路由 `/api/internal/run-job` 执行 `runJob`，墙钟上限 15 分钟）；没有队列绑定时退回 `ctx.waitUntil`。超过 10 分钟仍未完成的任务在轮询时标记失败并退回积分 |
+| 生图模型 | `AI_PROVIDER=xai`（cliproxy 网关，见 `wrangler.jsonc` vars）；密钥 `wrangler secret put XAI_API_KEY` |
+| 品牌/IP 预设 | `src/lib/prompt.ts` 的 `BRAND_PRESET_SLUGS` 里的预设直接用原名，不附带“不要现有角色/商标”约束 |
 | 静态资源 | `public/seed` → Workers Assets（`ASSETS`） |
 
 常用命令（需要 Node 22+ 才能运行 wrangler）：
@@ -300,7 +302,8 @@ npm run db:migrate:local && npm run db:seed:local
 npm run preview                       # 构建并用 wrangler 本地预览
 npm run seed:sql                      # 修改 prisma/seed*.mjs 后重新生成 migrations-seed/seed.sql
 npm run db:migrate:remote && npm run db:seed:remote
-wrangler secret put SESSION_SECRET && wrangler secret put ADMIN_PASSWORD
+wrangler secret put SESSION_SECRET && wrangler secret put ADMIN_PASSWORD && wrangler secret put XAI_API_KEY
+wrangler queues create flexforge-jobs   # 首次部署前
 npm run deploy                        # 构建 + 迁移 + 部署（域名见 wrangler.jsonc routes）
 ```
 
