@@ -98,7 +98,7 @@ async function main() {
     createdStyles++;
   }
 
-  // 从 myojbk.com 迁入的预设（幂等：已有 slug 不覆盖；提示词为占位，默认仅管理员可见）
+  // 从 myojbk.com 迁入的预设（幂等：已有 slug 不覆盖；提示词见 seed-myojbk.mjs，默认仅管理员可见）
   for (const [i, t] of MYOJBK_PRESETS.entries()) {
     const exists = await prisma.stylePreset.findUnique({ where: { slug: t.slug }, select: { id: true } });
     if (exists) continue;
@@ -111,7 +111,7 @@ async function main() {
         playModeId: t.modeId,
         description: t.description,
         descriptionEn: t.descriptionEn,
-        promptFragment: MYOJBK_PROMPT_PLACEHOLDER,
+        promptFragment: t.promptFragment,
         mode: t.mode,
         visibility: MYOJBK_VISIBILITY,
         aspectRatio: t.aspectRatio,
