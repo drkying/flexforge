@@ -2,7 +2,8 @@
 // - 玩法 / 子分类沿用已有：scene（主题场景 scene、人像风格 portrait）与 body（精瘦 lean、运动员 athlete）
 // - promptFragment 英文、≤600 字符，写法与 buildScenePrompt（"the person ..."）/ buildPresetPrompt 的 body 模板对齐；
 //   均不涉及真实品牌 / IP，因此无需登记 BRAND_PRESET_SLUGS。
-// - visibility 为 admin（仅管理员可见）；示例图 public/seed/<slug>-before.webp / -after.webp 由用户参考照经线上同一套流程生成。
+// - 默认 visibility 为 admin；已确认的 SFW 预设在 prisma/public-presets.mjs 中设为公开（棚拍松领带等仍仅管理员可见）。
+//   示例图 public/seed/<slug>-before.webp / -after.webp 由用户参考照经线上同一套流程生成。
 export const CHENLUHAOS_VISIBILITY = "admin";
 
 export const CHENLUHAOS_PRESETS = [

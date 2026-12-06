@@ -4,8 +4,8 @@
 //   建模→modeling、人物设计→character-design（新增）
 // - promptFragment 见下方 MYOJBK_PROMPTS（英文，写法与 buildScenePrompt / buildCreativePrompt 的拼接方式对齐，≤600 字符）；
 //   品牌/IP 类预设（动漫角色鱼眼自拍、Minecraft、Zara/GQ/芭莎封面、Lotte Giants/Bear Cup）直接使用原名，
-//   这些 slug 登记在 src/lib/prompt.ts 的 BRAND_PRESET_SLUGS，不附带“不要现有角色/商标”的约束。visibility 仍为 admin（仅管理员可见），
-//   确认效果后在 /admin/styles 点“设为公开”。
+//   这些 slug 登记在 src/lib/prompt.ts 的 BRAND_PRESET_SLUGS，不附带“不要现有角色/商标”的约束。默认 visibility 为 admin；
+//   已确认的 SFW 预设在 prisma/public-presets.mjs 中设为公开，其余（品牌/IP、裸上身或偏亲密）仍仅管理员可见。
 // - aspectRatio 按预览图比例取 grok-imagine-image 支持的最接近画幅（见 src/lib/aspect.ts）
 // - 示例图为 public/seed/<slug>-after.webp（已压缩），无 beforeImage（前端降级为单图）。
 // 旧的占位值（线上库里只有仍是占位值的预设才会被更新）

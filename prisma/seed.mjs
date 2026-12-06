@@ -4,6 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import { PLAY_MODES, SUB_CATEGORIES } from "./seed-data.mjs";
 import { CHENLUHAOS_PRESETS, CHENLUHAOS_VISIBILITY } from "./seed-chenluhaos.mjs";
 import { MYOJBK_PRESETS, MYOJBK_SUB_CATEGORIES, MYOJBK_PROMPT_PLACEHOLDER, MYOJBK_VISIBILITY } from "./seed-myojbk.mjs";
+import { visibilityForSlug } from "./public-presets.mjs";
 
 const prisma = new PrismaClient();
 
@@ -29,7 +30,7 @@ async function main() {
   }
 
   let createdStyles = 0;
-  // 从 myojbk.com 迁入的预设（幂等：已有 slug 不覆盖；提示词见 seed-myojbk.mjs，默认仅管理员可见）
+  // 从 myojbk.com 迁入的预设（幂等：已有 slug 不覆盖；提示词见 seed-myojbk.mjs；可见性见 public-presets.mjs）
   for (const [i, t] of MYOJBK_PRESETS.entries()) {
     const exists = await prisma.stylePreset.findUnique({ where: { slug: t.slug }, select: { id: true } });
     if (exists) continue;
@@ -44,7 +45,7 @@ async function main() {
         descriptionEn: t.descriptionEn,
         promptFragment: t.promptFragment,
         mode: t.mode,
-        visibility: MYOJBK_VISIBILITY,
+        visibility: visibilityForSlug(t.slug, MYOJBK_VISIBILITY),
         aspectRatio: t.aspectRatio,
         uploadHint: t.uploadHint,
         afterImage: `/seed/${t.slug}-after.webp`,
@@ -54,7 +55,7 @@ async function main() {
     createdStyles++;
   }
 
-  // 参考 @chenluhaos 风格新增的预设（幂等；仅管理员可见；示例图为用户参考照的生成结果）
+  // 参考 @chenluhaos 风格新增的预设（幂等；可见性见 public-presets.mjs；示例图为用户参考照的生成结果）
   for (const [i, t] of CHENLUHAOS_PRESETS.entries()) {
     const exists = await prisma.stylePreset.findUnique({ where: { slug: t.slug }, select: { id: true } });
     if (exists) continue;
@@ -69,7 +70,7 @@ async function main() {
         descriptionEn: t.descriptionEn,
         promptFragment: t.promptFragment,
         mode: t.mode,
-        visibility: CHENLUHAOS_VISIBILITY,
+        visibility: visibilityForSlug(t.slug, CHENLUHAOS_VISIBILITY),
         aspectRatio: t.aspectRatio,
         uploadHint: t.uploadHint,
         beforeImage: `/seed/${t.slug}-before.webp`,
