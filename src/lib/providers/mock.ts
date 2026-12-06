@@ -1,9 +1,12 @@
-import sharp from "sharp";
+import { cfEnv } from "../cf";
+import { transformImage } from "../image";
 import type { EditInput, ImageEditProvider } from "./types";
 
 /**
  * 演示用 Provider：不调用任何外部 AI，只做简单调色并加上 "MOCK" 角标，
  * 让整个流程在没有 API Key 的情况下也能跑通。
+ * 使用 Cloudflare Images binding：调色用 transform，角标用 .text() + .draw()；
+ * 任一步不被支持（例如本地低保真环境）就逐级降级，最后至少原样输出 PNG。
  */
 export class MockProvider implements ImageEditProvider {
   readonly name = "mock";
@@ -14,24 +17,29 @@ export class MockProvider implements ImageEditProvider {
 
     const fontSize = Math.max(14, Math.round(Math.min(width, height) / 22));
     const pad = Math.round(fontSize * 0.6);
-    const label = "MOCK PREVIEW";
-    const boxW = Math.round(label.length * fontSize * 0.68 + pad * 2);
-    const boxH = Math.round(fontSize + pad * 1.6);
-    const svg = Buffer.from(
-      `<svg width="${boxW}" height="${boxH}" xmlns="http://www.w3.org/2000/svg">
-        <rect width="100%" height="100%" rx="${pad}" fill="rgba(234,88,12,0.85)"/>
-        <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle"
-          font-family="sans-serif" font-weight="700" font-size="${fontSize}" fill="#fff">${label}</text>
-      </svg>`,
-    );
+    const toStream = () => new Blob([image as unknown as BlobPart]).stream() as ReadableStream<Uint8Array>;
+    const effects = { brightness: 1.04, contrast: 1.12, saturation: 1.25, sharpen: 1.2 };
 
-    const out = await sharp(image)
-      .modulate({ saturation: 1.25, brightness: 1.04 })
-      .linear(1.12, -10)
-      .sharpen({ sigma: 1.2 })
-      .composite([{ input: svg, top: pad, left: Math.max(0, width - boxW - pad) }])
-      .png()
-      .toBuffer();
-    return { image: out, mime: "image/png" };
+    // 1) 调色 + 文字角标
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const images = cfEnv().IMAGES as any;
+      const out = await images
+        .input(toStream())
+        .transform(effects)
+        .draw(images.text("MOCK PREVIEW", { color: "#ea580c", size: fontSize }), { top: pad, right: pad })
+        .output({ format: "image/png" });
+      return { image: Buffer.from(await out.response().arrayBuffer()), mime: "image/png" };
+    } catch (e) {
+      console.warn("[mock] 调色+角标不可用，降级：", e instanceof Error ? e.message : e);
+    }
+    // 2) 仅调色
+    try {
+      return { image: await transformImage(image, effects, "png"), mime: "image/png" };
+    } catch (e) {
+      console.warn("[mock] 调色不可用，降级为原样输出：", e instanceof Error ? e.message : e);
+    }
+    // 3) 原样重编码
+    return { image: await transformImage(image, {}, "png"), mime: "image/png" };
   }
 }

@@ -25,7 +25,7 @@ Live demo: [https://flex.drkying.com](https://flex.drkying.com)
 - 📤 **上传照片**：支持 JPG / PNG / WebP，前后端双重校验格式与大小（默认 10MB），服务端自动按 EXIF 转正、限制最长边 2048px、去除元数据
 - 🎛️ **生成选项**：4 档肌肉强度（轻度紧致 / 健身有型 / 强壮厚实 / 健美冠军）× 4 种体型风格（自然健身 / 运动员 / 精瘦线条 / 健美比赛），可选择是否保留原有服装
 - 🤖 **可插拔 AI 服务**：`mock`（默认，无需 Key）/ `openai`（推荐 gpt-image-2 图像编辑）/ `replicate`（默认 FLUX Kontext）/ `xai`（Grok Imagine 图像编辑，可接自定义网关），提示词严格约束“只改身材、保留脸和背景”
-- 💡 **灵感广场** `/inspiration`：顶部按“玩法”切换（增肌塑形 / 场景写真 / 创意贴纸拼图，后台可增改、排序、停用），下方按子分类筛选。内置 19 个原创体型风格 + 22 个公开创意玩法（职业形象照、黑白电影感、复古胶片、原创刊名杂志封面、电影海报、水下潜水、鱼眼合影、Q版毛绒玩偶、桌面手办、立体拍立得、旅行冰箱贴、剪纸贴纸、九宫格 / 十六宫格表情包、像素头像、水彩头像、健身Q版拼图、角色三视图、发型九宫格、漫画分格、打工人四宫格、四季穿搭），以及 10 个仅管理员可见的场景模板。每个模板带中英文名称与简介、上传建议、输出画幅、前后对比示意图和“一键套用”按钮
+- 💡 **灵感广场** `/inspiration`：顶部按“玩法”切换（增肌塑形 / 场景写真 / 创意贴纸拼图，后台可增改、排序、停用），下方按子分类筛选。现有 76 个预设，其中 60 个 SFW 效果对访客公开（玩偶手办、贴纸拼图、职业/胶片人像、电影海报、生活场景写真等）；含裸上身、偏亲密姿势或品牌/IP 的 16 个仍仅管理员可见。公开名单见 `prisma/public-presets.mjs`。每个模板带中英文名称与简介、上传建议、输出画幅、示意图和“一键套用”按钮
 - 🖼️ **效果展示** `/showcase`：精选前后对比，可按风格筛选，每条都能一键套用
 - ↔️ **前后对比滑块**：支持鼠标、触屏拖动和键盘操作
 - ⬇️ **下载**：结果图和原图都可下载
@@ -182,8 +182,8 @@ XAI_IMAGE_MODEL=grok-imagine-image
 
 ### 灵感风格与种子数据
 
-- 风格存放在 `StylePreset` 表，效果展示存放在 `Showcase` 表，初始内容定义在 `prisma/seed-data.mjs`。
-- `prisma/seed.mjs` 是幂等的：按 `slug` 只创建缺失的风格；效果展示表为空时才写入。Docker 容器每次启动都会在迁移后执行一次，不会覆盖你在后台做过的修改。
+- 风格存放在 `StylePreset` 表，效果展示存放在 `Showcase` 表。玩法与子分类定义在 `prisma/seed-data.mjs`，预设分别在 `prisma/seed-myojbk.mjs` 与 `prisma/seed-chenluhaos.mjs`，访客可见名单在 `prisma/public-presets.mjs`。
+- `prisma/seed.mjs` 是幂等的：按 `slug` 只创建缺失的风格，不会覆盖你在后台做过的修改。Cloudflare D1 使用 `migrations-seed/seed.sql`（`INSERT OR IGNORE`）；已有库的可见性变更走 `migrations/` 下的 SQL 迁移。
 - 示例图由 Grok Imagine 生成（`public/seed/*.webp`，600×800，每张 < 50KB）：先用文生图生成 6 位**虚构的成年人**（非真实人物、非名人），再通过本应用的 `/api/jobs` 按各风格做身材编辑。复现脚本见 `scripts/seed-ai/`（需要先以 `AI_PROVIDER=xai` 启动应用）。
 - 没有 AI Key 时可运行 `npm run seed:art` 生成抽象示意插画作为兜底（默认只补齐缺失文件，`-- --force` 才会覆盖）。也可以在 `/admin/styles` 里把示例图 URL 换成你自己的图片。
 - 生成时如果选了风格，提示词 = 强度描述 + 风格提示词片段 + 保留脸部 / 背景 / 服装等固定约束。
@@ -191,16 +191,16 @@ XAI_IMAGE_MODEL=grok-imagine-image
 ### 场景写真模板与“仅管理员可见”
 
 - 风格有两种模式（`StylePreset.mode`）：`body` 为原有的增肌塑形（原位编辑，保留服装/背景）；`scene` 为场景写真（换装换场景，只保留脸部、五官、肤色、发型、年龄和体型）。场景提示词由 `buildScenePrompt` 生成，固定附加“成年人、无裸露、无性暗示、不加真实品牌 Logo/文字”的约束。
-- 每个风格还有 `aspectRatio`（`free` / `1:1` / `3:4` / `4:3`，会传给模型：gpt-image-2 对应 `1024x1024` / `1024x1536` / `1536x1024` / `auto`，xAI 对应 `aspect_ratio`）、`uploadHint`（大头照 / 半身照 / 全身照），以及英文名称和描述 `nameEn` / `descriptionEn`。
+- 每个风格还有 `aspectRatio`（`free` / `1:1` / `3:4` / `4:3` / `2:3` / `3:2` / `4:5` / `5:4` / `9:16` / `16:9`，固定画幅时先把输入裁成该比例，会传给模型：gpt-image-2 对应 `1024x1024` / `1024x1536` / `1536x1024` / `auto`，xAI 对应 `aspect_ratio`）、`uploadHint`（大头照 / 半身照 / 全身照），以及英文名称和描述 `nameEn` / `descriptionEn`。
 - `visibility`：`public` 所有人可见；`admin` 仅在带有管理员登录 Cookie 时出现在 `/inspiration`、`/showcase`、`GET /api/presets`，并显示“🔒 仅管理员可见”角标。非管理员用这些风格提交 `/api/jobs` 会返回 400。可在 `/admin/styles` 一键切换“设为公开 / 设为仅管理员”。
-- 种子数据内置 10 个场景模板（`SCENE_TEMPLATES`，默认 `visibility=admin`），示例图 `public/seed/scene-<slug>-before|after.webp` 使用虚构成年人通过 gpt-image-2 生成。
+- 种子里现有 76 个预设：50 个从 myojbk.com 迁入（`prisma/seed-myojbk.mjs`，示例图 `public/seed/myojbk-<slug>-after.webp`），以及 26 个参考 @chenluhaos 画面风格的写真预设（`prisma/seed-chenluhaos.mjs`）。其中 60 个 SFW 预设对访客公开，名单在 `prisma/public-presets.mjs`；其余 16 个（裸上身 / 偏亲密，以及品牌、IP）保持 `visibility=admin`。原有的 51 个原创预设与 12 个效果展示已于 2026-10-29 删除。已有数据库需执行 `migrations/0003_publish_sfw_presets.sql` 才会更新可见性。
 
 ### 玩法、子分类与创意模板
 
 - `PlayMode`（玩法，一级标签）：`id`、`name`、`nameEn`、`description`、`kind`（`body` 身材重塑 / `creative` 模板驱动）、`enabled`、`order`；`SubCategory`（子分类）挂在玩法下；`StylePreset.playModeId` + `category`（子分类 id）决定风格出现在哪个标签下。
 - `/admin/modes` 可编辑名称、简介、排序（↑ ↓）、启用状态，新增玩法 / 子分类，或把子分类移到其他玩法。停用玩法后其下风格对所有人隐藏且生成接口拒绝；停用子分类只在广场隐藏。
 - `StylePreset.mode` 决定提示词构建方式：`body`（原位编辑身材）、`scene`（写实换装换场景，`buildScenePrompt`）、`creative`（玩偶 / 贴纸 / 拼图等风格化，`buildCreativePrompt`）。后两者都会附加“成年人、无裸露、无性暗示、原创设计、不出现真实品牌与已有角色、只出现指定文字”的约束。
-- 创意模板定义在 `prisma/seed-data.mjs` 的 `CREATIVE_PRESETS`，示例图 `public/seed/creative-<slug>-before|after.webp` 由 gpt-image-2 基于虚构成年人底图生成。
+- 创意模板（mode=creative）同样定义在 `prisma/seed-myojbk.mjs`；玩法与子分类定义在 `prisma/seed-data.mjs`。
 
 ### 站点设置
 
@@ -295,3 +295,32 @@ docker run --rm -v <项目名>_uploads:/data -v "$PWD":/backup alpine tar czf /b
 ## License
 
 MIT
+
+## 部署到 Cloudflare Workers（本分支 `cloudflare-workers`）
+
+本分支把应用改造为运行在 Cloudflare Workers 上（`@opennextjs/cloudflare`），原 Docker / Postgres / 本地磁盘方案不再适用：
+
+| 能力 | Workers 方案 |
+| --- | --- |
+| 数据库 | Cloudflare D1（Prisma sqlite + `@prisma/adapter-d1`，绑定名 `DB`），迁移见 `migrations/` |
+| 图片存储 | R2（绑定 `BUCKET`） |
+| 图片处理 | Images binding（`IMAGES`，替代 sharp；本地预览为低保真实现） |
+| 后台生成 | Cloudflare Queues（`JOBS_QUEUE` → `flexforge-jobs`，consumer 在 `worker-entry.mjs`，经内部路由 `/api/internal/run-job` 执行 `runJob`，墙钟上限 15 分钟）；没有队列绑定时退回 `ctx.waitUntil`。超过 10 分钟仍未完成的任务在轮询时标记失败并退回积分 |
+| 生图模型 | `AI_PROVIDER=xai`（cliproxy 网关，见 `wrangler.jsonc` vars）；密钥 `wrangler secret put XAI_API_KEY` |
+| 品牌/IP 预设 | `src/lib/prompt.ts` 的 `BRAND_PRESET_SLUGS` 里的预设直接用原名，不附带“不要现有角色/商标”约束 |
+| 静态资源 | `public/seed` → Workers Assets（`ASSETS`） |
+
+常用命令（需要 Node 22+ 才能运行 wrangler）：
+
+```bash
+cp .dev.vars.example .dev.vars        # 本地密钥
+npm run db:migrate:local && npm run db:seed:local
+npm run preview                       # 构建并用 wrangler 本地预览
+npm run seed:sql                      # 修改 prisma/seed*.mjs 后重新生成 migrations-seed/seed.sql
+npm run db:migrate:remote && npm run db:seed:remote
+wrangler secret put SESSION_SECRET && wrangler secret put ADMIN_PASSWORD && wrangler secret put XAI_API_KEY
+wrangler queues create flexforge-jobs   # 首次部署前
+npm run deploy                        # 构建 + 迁移 + 部署（域名见 wrangler.jsonc routes）
+```
+
+`seed.sql` 全部是 `INSERT OR IGNORE`，可重复执行，不会覆盖后台已改的数据。已有线上库要把 SFW 预设设为公开，请执行 `npm run db:migrate:remote`（或 `npm run deploy`，其中已包含远程迁移）。

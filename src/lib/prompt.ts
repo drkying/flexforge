@@ -1,3 +1,4 @@
+import { orientation } from "./aspect";
 import type { Intensity, Style } from "./options";
 
 const INTENSITY_TEXT: Record<Intensity, string> = {
@@ -47,14 +48,15 @@ export function buildPrompt(opts: {
  * 场景写真（mode=scene）提示词：保留人物身份，替换服装与场景。
  * 模板的 promptFragment 描述新服装 / 场景（以及该模板专属的安全约束）。
  */
-export function buildScenePrompt(opts: { fragment: string; aspectRatio?: string | null }) {
+export function buildScenePrompt(opts: { fragment: string; aspectRatio?: string | null; allowBrands?: boolean }) {
   const fragment = opts.fragment.trim().replace(/[.。]+$/, "");
+  const o = orientation(opts.aspectRatio);
   const framing =
-    opts.aspectRatio === "1:1"
+    o === "square"
       ? "square composition"
-      : opts.aspectRatio === "3:4"
+      : o === "vertical"
         ? "vertical portrait composition"
-        : opts.aspectRatio === "4:3"
+        : o === "horizontal"
           ? "horizontal landscape composition"
           : "a natural composition";
   return [
@@ -62,7 +64,9 @@ export function buildScenePrompt(opts: { fragment: string; aspectRatio?: string 
     "Preserve their identity exactly: the same face, facial features, face shape, eyes, nose, mouth, skin tone, hairstyle, hair color, apparent age and body type, so friends would instantly recognize them.",
     `New scene: the person ${fragment}.`,
     `Use ${framing}, realistic lighting that matches the new setting, natural skin texture and realistic proportions.`,
-    "The person is an adult. No nudity, no sexual content, no minors. Do not add real company logos, brand names, flags or text; no watermarks.",
+    opts.allowBrands
+      ? "The person is an adult. No nudity, no sexual content, no minors. Brand names, characters and logos explicitly named above are intended; do not add any other text; no watermarks."
+      : "The person is an adult. No nudity, no sexual content, no minors. Do not add real company logos, brand names, flags or text; no watermarks.",
   ].join(" ");
 }
 
@@ -70,25 +74,43 @@ export function buildScenePrompt(opts: { fragment: string; aspectRatio?: string 
  * 创意玩法（mode=creative）提示词：风格化输出（玩偶、手办、贴纸、拼图等），
  * 仍保留可辨认的人物特征。模板的 promptFragment 是对目标画面的完整描述（名词短语）。
  */
-export function buildCreativePrompt(opts: { fragment: string; aspectRatio?: string | null }) {
+export function buildCreativePrompt(opts: { fragment: string; aspectRatio?: string | null; allowBrands?: boolean }) {
   const fragment = opts.fragment.trim().replace(/[.。]+$/, "");
-  const framing =
-    opts.aspectRatio === "1:1" ? "square" : opts.aspectRatio === "3:4" ? "vertical" : opts.aspectRatio === "4:3" ? "horizontal" : "natural";
+  const framing = orientation(opts.aspectRatio) ?? "natural";
   return [
     "Using the person in the input image as the reference, create a new image:",
     `${fragment}.`,
     "Keep the person clearly recognizable in every depiction: the same face shape, eye shape, distinctive facial features, skin tone, hairstyle, hair colour and apparent age, adapted naturally to the art style.",
     `Use a ${framing} composition with a polished, high-quality finish.`,
-    "The person is an adult. No nudity, no sexual content, no minors. Original design only: no existing cartoon, anime or game characters, no real brand logos or trademarks; only include text that is explicitly specified above; no watermarks.",
+    opts.allowBrands
+      ? "The person is an adult. No nudity, no sexual content, no minors. Existing characters, brands and logos explicitly named above are intended; only include text that is explicitly specified above; no watermarks."
+      : "The person is an adult. No nudity, no sexual content, no minors. Original design only: no existing cartoon, anime or game characters, no real brand logos or trademarks; only include text that is explicitly specified above; no watermarks.",
   ].join(" ");
 }
 
+/**
+ * 明确使用真实品牌 / IP（角色名、刊名、球队名等）的预设：其提示词里直接写原名，
+ * 并且不附带“不要现有角色 / 商标 / 品牌 Logo”的约束。其余预设保持原约束。
+ */
+export const BRAND_PRESET_SLUGS: ReadonlySet<string> = new Set([
+  "myojbk-anime-crew-fisheye-selfie",
+  "myojbk-dragon-ball-fisheye-selfie",
+  "myojbk-maplestory-fisheye-selfie",
+  "myojbk-minecraft-world",
+  "myojbk-zara-man-magazine-cover",
+  "myojbk-gq-magazine-cover",
+  "myojbk-harper-s-bazaar-men-cover",
+  "myojbk-baseball-crowd-lotte-giants",
+  "myojbk-baseball-crowd-bear-cup",
+]);
+
 /** 按风格模式选择提示词构建方式 */
 export function buildPresetPrompt(
-  preset: { mode: string; promptFragment: string; aspectRatio: string },
+  preset: { slug?: string; mode: string; promptFragment: string; aspectRatio: string },
   body: { intensity: Intensity; style: Style; keepClothing: boolean },
 ) {
-  if (preset.mode === "scene") return buildScenePrompt({ fragment: preset.promptFragment, aspectRatio: preset.aspectRatio });
-  if (preset.mode === "creative") return buildCreativePrompt({ fragment: preset.promptFragment, aspectRatio: preset.aspectRatio });
+  const allowBrands = !!preset.slug && BRAND_PRESET_SLUGS.has(preset.slug);
+  if (preset.mode === "scene") return buildScenePrompt({ fragment: preset.promptFragment, aspectRatio: preset.aspectRatio, allowBrands });
+  if (preset.mode === "creative") return buildCreativePrompt({ fragment: preset.promptFragment, aspectRatio: preset.aspectRatio, allowBrands });
   return buildPrompt({ ...body, presetFragment: preset.promptFragment });
 }

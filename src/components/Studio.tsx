@@ -24,7 +24,11 @@ export type StudioPreset = {
   modeLabel?: string | null;
 };
 
+export type StudioModel = { id: string; label: string; kind: string; note?: string };
+
 export function Studio({
+  models = [],
+  defaultModel = "",
   settings,
   provider,
   initialPreset = null,
@@ -36,6 +40,9 @@ export function Studio({
   initialPreset?: StudioPreset | null;
   loggedIn?: boolean;
   isAdmin?: boolean;
+  /** 仅管理员会话由服务端传入；普通用户拿到的永远是空数组 */
+  models?: StudioModel[];
+  defaultModel?: string;
 }) {
   const maxUploadMb = settings.maxUploadMb;
   const [credits, setCredits] = useState<number | null>(null);
@@ -50,7 +57,14 @@ export function Studio({
   const [keepClothing, setKeepClothing] = useState(true);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [job, setJob] = useState<PublicJob | null>(null);
+  const [jobs, setJobs] = useState<PublicJob[]>([]);
+  const job: PublicJob | null = jobs[0] ?? null;
+  const multi = jobs.length > 1;
+  const [picked, setPicked] = useState<string[]>(defaultModel ? [defaultModel] : []);
+  const showModels = isAdmin && models.length > 0;
+  function setJob(j: PublicJob | null) {
+    setJobs(j ? [j] : []);
+  }
   const [submitting, setSubmitting] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,7 +73,7 @@ export function Studio({
 
   // 积分余额（仅在开启积分消耗时显示）
   const cost = settings.creditCostPerGeneration * (quality === "hd" ? settings.hdCostMultiplier : 1);
-  const jobDone = job?.status === "SUCCEEDED" || job?.status === "FAILED";
+  const jobDone = jobs.length > 0 && jobs.every((j) => j.status === "SUCCEEDED" || j.status === "FAILED");
   useEffect(() => {
     if (settings.creditCostPerGeneration <= 0) return;
     fetch("/api/me", { cache: "no-store" })
@@ -69,14 +83,18 @@ export function Studio({
   }, [settings.creditCostPerGeneration, jobDone, job?.id]);
 
   // 轮询任务状态
+  const pending = jobs.filter((j) => j.status === "QUEUED" || j.status === "PROCESSING").map((j) => j.id).join(",");
   useEffect(() => {
-    if (!job || job.status === "SUCCEEDED" || job.status === "FAILED") return;
+    if (!pending) return;
+    const ids = pending.split(",");
     const t = setInterval(async () => {
-      const res = await fetch(`/api/jobs/${job.id}`, { cache: "no-store" });
-      if (res.ok) setJob((await res.json()).job);
+      const updated = await Promise.all(
+        ids.map((id) => fetch(`/api/jobs/${id}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d?.job as PublicJob | undefined).catch(() => undefined)),
+      );
+      setJobs((cur) => cur.map((j) => updated.find((u) => u?.id === j.id) ?? j));
     }, 1500);
     return () => clearInterval(t);
-  }, [job]);
+  }, [pending]);
 
   function pick(f: File | undefined | null) {
     setError(null);
@@ -102,10 +120,14 @@ export function Studio({
       fd.append("consent", "true");
       if (settings.qualityTierEnabled) fd.append("quality", quality);
       if (preset) fd.append("preset", preset.slug);
+      if (showModels) {
+        if (picked.length === 0) throw new Error("请至少选择一个模型");
+        for (const m of picked) fd.append("models", m);
+      }
       const res = await fetch("/api/jobs", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "提交失败，请稍后再试");
-      setJob(data.job);
+      setJobs(data.jobs ?? [data.job]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "提交失败");
     } finally {
@@ -116,7 +138,7 @@ export function Studio({
   // 非 body 的模板（场景 / 创意）不显示肌肉强度、体型风格与保留服装选项
   const isScene = !!preset && preset.mode !== "body";
   const needLogin = !settings.guestMode && !loggedIn && !isAdmin;
-  const busy = submitting || job?.status === "QUEUED" || job?.status === "PROCESSING";
+  const busy = submitting || !!pending;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -231,6 +253,41 @@ export function Studio({
           </label>
         </div>
 
+        {showModels && (
+          <div data-testid="model-picker">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-stone-500">生成模型 <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-normal text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">🔒 仅管理员</span></h2>
+              <span className="text-xs text-stone-500">可多选，同时生成并对比（已选 {picked.length}）</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {models.map((m) => {
+                const on = picked.includes(m.id);
+                return (
+                  <label
+                    key={m.id}
+                    className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 text-left text-sm transition ${
+                      on ? "border-brand-500 bg-brand-50 dark:bg-brand-600/10" : "border-stone-200 hover:border-stone-400 dark:border-stone-700"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 accent-brand-600"
+                      checked={on}
+                      data-model={m.id}
+                      onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, m.id] : cur.filter((x) => x !== m.id)))}
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{m.label}</span>
+                      {m.id === defaultModel && <span className="text-xs text-brand-600">当前生产模型</span>}
+                      {m.note && <span className="block text-xs text-stone-500">{m.note}</span>}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {settings.qualityTierEnabled && (
           <div>
             <h2 className="mb-3 text-sm font-semibold text-stone-500">画质</h2>
@@ -286,6 +343,42 @@ export function Studio({
       {/* 右侧：结果 */}
       <section className="card flex min-h-[420px] flex-col p-5">
         <h2 className="mb-3 text-sm font-semibold text-stone-500">④ 对比与下载</h2>
+        {multi && (
+          <div className="space-y-4" data-testid="multi-results">
+            <p className="text-xs text-stone-500">
+              {jobs.length} 个模型并行生成，各自独立成功 / 失败。拖动分割线对比每个模型的效果。
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {jobs.map((j) => (
+                <div key={j.id} className="rounded-xl border border-stone-200 p-2 dark:border-stone-700" data-job-model={j.model ?? ""} data-job-status={j.status}>
+                  <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate font-semibold">{j.modelLabel ?? j.model ?? "默认模型"}</span>
+                    <span className="shrink-0 text-xs text-stone-500">
+                      {j.status === "SUCCEEDED" ? `✅ ${((j.durationMs ?? 0) / 1000).toFixed(1)}s` : j.status === "FAILED" ? `❌ ${j.durationMs ? ((j.durationMs) / 1000).toFixed(1) + "s" : "失败"}` : j.status === "QUEUED" ? "排队中…" : "生成中…"}
+                    </span>
+                  </div>
+                  {j.status === "SUCCEEDED" && j.outputUrl ? (
+                    <>
+                      <CompareSlider before={j.inputUrl} after={j.outputUrl} />
+                      <a className="btn-ghost mt-2 inline-flex px-3 py-1 text-xs" href={`${j.outputUrl}&download=1`}>下载</a>
+                    </>
+                  ) : j.status === "FAILED" ? (
+                    <p className="rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300">{j.error ?? "生成失败"}</p>
+                  ) : (
+                    <div className="relative flex min-h-[200px] items-center justify-center overflow-hidden rounded-lg">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={j.inputUrl} alt="原图" className="max-h-64 w-auto opacity-40 blur-[2px]" />
+                      <div className="absolute"><Spinner big /></div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link className="btn-ghost" href="/history">查看全部作品</Link>
+            </div>
+          </div>
+        )}
         {!job && (
           <div className="flex flex-1 flex-col items-center justify-center text-center text-stone-500">
             <div className="text-5xl">🏋️</div>
@@ -293,7 +386,7 @@ export function Studio({
             <p className="mt-1 text-xs">拖动中间的分割线，对比重塑前后的变化</p>
           </div>
         )}
-        {job && (job.status === "QUEUED" || job.status === "PROCESSING") && (
+        {!multi && job && (job.status === "QUEUED" || job.status === "PROCESSING") && (
           <div className="relative flex flex-1 items-center justify-center overflow-hidden rounded-xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={job.inputUrl} alt="原图" className="max-h-[560px] w-auto opacity-40 blur-[2px]" />
@@ -305,15 +398,16 @@ export function Studio({
             </div>
           </div>
         )}
-        {job?.status === "FAILED" && (
+        {!multi && job?.status === "FAILED" && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <p className="text-lg font-semibold text-red-600">生成失败</p>
             <p className="mt-2 max-w-md text-sm text-stone-500">{job.error}</p>
             <button className="btn-ghost mt-4" onClick={generate}>重试</button>
           </div>
         )}
-        {job?.status === "SUCCEEDED" && job.outputUrl && (
+        {!multi && job?.status === "SUCCEEDED" && job.outputUrl && (
           <div className="space-y-4">
+            {showModels && job.modelLabel && <p className="text-xs text-stone-500" data-testid="result-model">模型：{job.modelLabel} · 耗时 {((job.durationMs ?? 0) / 1000).toFixed(1)}s</p>}
             <CompareSlider before={job.inputUrl} after={job.outputUrl} className="mx-auto max-w-full" />
             <div className="flex flex-wrap gap-2">
               <a className="btn-primary" href={`${job.outputUrl}&download=1`}>下载结果图</a>

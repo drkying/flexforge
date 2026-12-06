@@ -8,7 +8,8 @@ export function CompareSlider({
   after,
   className = "",
 }: {
-  before: string;
+  /** 为空时只展示效果图：不渲染原图、“原图/重塑后”标签与对比滑块 */
+  before?: string | null;
   after: string;
   className?: string;
 }) {
@@ -22,6 +23,15 @@ export function CompareSlider({
     const rect = el.getBoundingClientRect();
     setPos(Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100)));
   }, []);
+
+  if (!before) {
+    return (
+      <div className={`relative overflow-hidden rounded-xl bg-stone-200 dark:bg-stone-800 ${className}`} data-no-before>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={after} alt="示例效果图" className="block h-auto w-full" draggable={false} />
+      </div>
+    );
+  }
 
   return (
     <div

@@ -1,0 +1,5 @@
+# 本地预览（npm run preview / next dev）用；复制为 .dev.vars。线上用 `wrangler secret put`。
+SESSION_SECRET="change-me-to-a-long-random-string"
+ADMIN_PASSWORD="change-me"
+AI_PROVIDER="mock"
+MOCK_DELAY_MS="800"

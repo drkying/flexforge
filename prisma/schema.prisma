@@ -1,10 +1,11 @@
+// 运行时通过 @prisma/client/wasm（wasm 查询引擎）+ @prisma/adapter-d1 连接 D1
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "debian-openssl-3.0.x"]
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -31,6 +32,10 @@ model Job {
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   status       JobStatus @default(QUEUED)
   provider     String
+  /// 实际使用的图像模型（管理员可多选）；空 = 站点默认模型
+  model        String?
+  /// 同一次提交（多模型并行）的批次 id
+  batchId      String?
   intensity    String
   style        String
   keepClothing Boolean   @default(true)
@@ -56,6 +61,7 @@ model Job {
 
   @@index([userId, createdAt])
   @@index([status])
+  @@index([batchId])
 }
 
 /// 灵感广场中的体型风格预设（可在后台启用 / 停用 / 编辑）

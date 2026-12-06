@@ -11,8 +11,6 @@ export const config = {
   maxUploadMb: num(process.env.MAX_UPLOAD_MB, 10),
   dailyLimit: num(process.env.DAILY_LIMIT, 20),
   aiProvider: (process.env.AI_PROVIDER || "mock").toLowerCase(),
-  storageDriver: (process.env.STORAGE_DRIVER || "local").toLowerCase(),
-  storageDir: process.env.STORAGE_DIR || "./data/uploads",
   secureCookies: process.env.COOKIE_SECURE === "true",
 };
 

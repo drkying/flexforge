@@ -9,7 +9,10 @@ import { storage } from "@/lib/storage";
 import { buildPrompt, buildPresetPrompt } from "@/lib/prompt";
 import { findUsablePreset } from "@/lib/presets";
 import { INTENSITY_IDS, STYLE_IDS } from "@/lib/options";
-import { newKey, normalizeUpload, publicJob, runJob } from "@/lib/jobs";
+import { enqueueJob } from "@/lib/cf";
+import { defaultModelId, listModels } from "@/lib/models";
+import crypto from "node:crypto";
+import { failIfStale, newKey, normalizeUpload, publicJob, runJob } from "@/lib/jobs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +34,7 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  return NextResponse.json({ jobs: jobs.map(publicJob) });
+  return NextResponse.json({ jobs: (await Promise.all(jobs.map(failIfStale))).map(publicJob) });
 }
 
 export async function POST(req: Request) {
@@ -72,6 +75,22 @@ export async function POST(req: Request) {
   }
 
   const { intensity, style, keepClothing, quality, preset: presetSlug } = parsed.data;
+
+  // 模型选择仅管理员可用：普通用户提交的 models 一律忽略，始终使用站点默认模型
+  let models: string[] = [defaultModelId()];
+  if (admin) {
+    const requested = form
+      .getAll("models")
+      .flatMap((v) => String(v).split(","))
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (requested.length) {
+      const allowed = new Set(listModels().map((m) => m.id));
+      const bad = requested.find((m) => !allowed.has(m));
+      if (bad) return NextResponse.json({ error: `不支持的模型：${bad}` }, { status: 400 });
+      models = [...new Set(requested)].slice(0, 12);
+    }
+  }
   // 仅管理员可见的模板对普通用户等同于不存在
   const preset = presetSlug ? await findUsablePreset(presetSlug) : null;
   if (presetSlug && !preset) {
@@ -120,30 +139,40 @@ export async function POST(req: Request) {
   const inputKey = newKey(user.id, "input");
   await storage().put(inputKey, normalized.image, "image/png");
 
-  const job = await prisma.job.create({
-    data: {
-      userId: user.id,
-      provider: config.aiProvider,
-      intensity,
-      style,
-      keepClothing,
-      presetSlug: preset?.slug ?? null,
-      aspectRatio: preset && preset.mode !== "body" && preset.aspectRatio !== "free" ? preset.aspectRatio : null,
-      quality,
-      creditsCharged: cost,
-      prompt: preset
-        ? buildPresetPrompt(preset, { intensity, style, keepClothing })
-        : buildPrompt({ intensity, style, keepClothing }),
-      inputKey,
-      inputMime: file.type,
-      sizeBytes: file.size,
-      width: normalized.width,
-      height: normalized.height,
-    },
-  });
+  const prompt = preset
+    ? buildPresetPrompt(preset, { intensity, style, keepClothing })
+    : buildPrompt({ intensity, style, keepClothing });
+  const batchId = models.length > 1 ? crypto.randomUUID() : null;
+  // 每个模型各建一个 Job（共用同一份输入图），分别投递队列，互相独立成功 / 失败
+  const jobs = [];
+  for (const model of models) {
+    jobs.push(
+      await prisma.job.create({
+        data: {
+          userId: user.id,
+          provider: config.aiProvider,
+          model: config.aiProvider === "xai" || config.aiProvider === "grok" ? model : null,
+          batchId,
+          intensity,
+          style,
+          keepClothing,
+          presetSlug: preset?.slug ?? null,
+          aspectRatio: preset && preset.mode !== "body" && preset.aspectRatio !== "free" ? preset.aspectRatio : null,
+          quality,
+          creditsCharged: cost,
+          prompt,
+          inputKey,
+          inputMime: file.type,
+          sizeBytes: file.size,
+          width: normalized.width,
+          height: normalized.height,
+        },
+      }),
+    );
+  }
 
-  // 不阻塞请求：在后台执行，前端轮询任务状态
-  void runJob(job.id);
+  // 不阻塞请求：投递到 Queues，由 consumer 长时运行（真实 AI 可能耗时几十秒到几分钟），前端轮询任务状态
+  await Promise.all(jobs.map((j) => enqueueJob(j.id, () => runJob(j.id))));
 
-  return NextResponse.json({ job: publicJob(job) }, { status: 202 });
+  return NextResponse.json({ job: publicJob(jobs[0]), jobs: jobs.map(publicJob) }, { status: 202 });
 }

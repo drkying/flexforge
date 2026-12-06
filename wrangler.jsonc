@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flexforge",
+  "main": "worker-entry.mjs",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "routes": [{ "pattern": "flex.drkying.com", "custom_domain": true }],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "flexforge-db",
+      "database_id": "687fafc8-5553-4259-aa52-487c130d751f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "flexforge-uploads" }],
+  "images": { "binding": "IMAGES" },
+  // 生成任务队列：producer 在 POST /api/jobs 里投递，consumer（worker-entry.mjs）执行 runJob
+  "queues": {
+    "producers": [{ "binding": "JOBS_QUEUE", "queue": "flexforge-jobs" }],
+    "consumers": [{ "queue": "flexforge-jobs", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 0, "max_concurrency": 5 }]
+  },
+  "vars": {
+    "AI_PROVIDER": "xai",
+    "XAI_BASE_URL": "https://cliproxy.drkying.com/v1",
+    "XAI_IMAGE_MODEL": "grok-imagine-image",
+    "XAI_RESPONSE_FORMAT": "b64_json",
+    "XAI_RESOLUTION": "2k",
+    "COOKIE_SECURE": "true",
+    // 管理员可多选的图像模型清单（JSON）。kind：xai / openai / gemini（决定调用 cliproxy 的方式）；改清单后重新部署即可
+    "IMAGE_MODELS": "[{\"id\": \"grok-imagine-image\", \"label\": \"Grok Imagine（默认）\", \"kind\": \"xai\", \"note\": \"当前生产模型，约 15–20s\"}, {\"id\": \"grok-imagine-image-quality\", \"label\": \"Grok Imagine Quality\", \"kind\": \"xai\"}, {\"id\": \"grok-imagine-image-2.0\", \"label\": \"Grok Imagine 2.0\", \"kind\": \"xai\", \"note\": \"较慢\"}, {\"id\": \"gpt-image-2\", \"label\": \"GPT Image 2\", \"kind\": \"openai\"}, {\"id\": \"gpt-image-2.5\", \"label\": \"GPT Image 2.5\", \"kind\": \"openai\", \"note\": \"较慢\"}, {\"id\": \"gpt-image-2.5-flare\", \"label\": \"GPT Image 2.5 Flare\", \"kind\": \"openai\", \"note\": \"较慢\"}, {\"id\": \"gpt-image-2.5-sunburst\", \"label\": \"GPT Image 2.5 Sunburst\", \"kind\": \"openai\", \"note\": \"较慢，高并发时网关可能 524 超时\"}, {\"id\": \"gpt-image-1.5\", \"label\": \"GPT Image 1.5\", \"kind\": \"openai\"}, {\"id\": \"gemini-3.1-flash-image\", \"label\": \"Gemini 3.1 Flash Image\", \"kind\": \"gemini\", \"imageSize\": \"2K\"}, {\"id\": \"gemini-3-pro-image\", \"label\": \"Gemini 3 Pro Image\", \"kind\": \"gemini\"}, {\"id\": \"gemini-2.5-flash-image\", \"label\": \"Gemini 2.5 Flash Image\", \"kind\": \"gemini\", \"note\": \"不支持固定比例\"}]",
+    "NEXT_PUBLIC_APP_NAME": "FlexForge 肌塑"
+  }
+  // 机密（wrangler secret put）：SESSION_SECRET、ADMIN_PASSWORD；
+  // XAI_API_KEY（cliproxy 网关密钥）也是 secret：wrangler secret put XAI_API_KEY。
+  // 本地预览默认用 .dev.vars 里的 AI_PROVIDER=mock 覆盖。
+  // 本地预览用 .dev.vars（已 gitignore），见 .dev.vars.example。
+}
