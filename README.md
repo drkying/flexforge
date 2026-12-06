@@ -2,6 +2,8 @@
 
 FlexForge is an AI body-reshape web app: upload a photo, pick muscle intensity and physique style, and only the body is edited — face, hair, background, and lighting stay the same. Drag a slider to compare before and after, then download the result.
 
+Live demo: [https://flex.drkying.com](https://flex.drkying.com)
+
 **Built with [xAI Grok Imagine](https://x.ai/)** as a first-class image-editing provider (`AI_PROVIDER=xai`, model `grok-imagine-image`, 2K output). Inspiration and showcase seed images were generated with Grok Imagine (`scripts/seed-ai/`). OpenAI Images Edit and Replicate are also supported.
 
 <p align="left">
@@ -13,6 +15,8 @@ FlexForge is an AI body-reshape web app: upload a photo, pick muscle intensity a
 </p>
 
 上传一张照片，选择肌肉强度和体型风格，AI 只重塑身材线条，**脸部、发型、背景和光线保持原样**。生成后可以拖动滑块对比前后效果，并下载结果图。
+
+在线演示：[https://flex.drkying.com](https://flex.drkying.com)
 
 > 本项目为原创实现，未使用任何第三方站点的代码、设计或素材。示例图由 Grok Imagine 生成，均为虚构的成年人，不是真实人物。
 
